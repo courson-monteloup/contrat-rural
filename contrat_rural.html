@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contrats Ruraux 2026–2033 — Courson-Monteloup</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: #222; line-height: 1.5; font-size: 14px; }
+    a { color: inherit; text-decoration: none; }
+
+    header { background: #1a3a5c; color: #fff; padding: 14px 32px; display: flex; align-items: center; gap: 14px; }
+    .logo-circle { width: 42px; height: 42px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+    .logo-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .header-title { flex: 1; }
+    header h1 { font-size: 1.15rem; font-weight: 700; }
+    header p { font-size: 0.78rem; opacity: 0.7; margin-top: 1px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+
+    .btn { padding: 6px 13px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.8rem; font-weight: 600; transition: background 0.15s; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+    .btn-secondary:hover { background: rgba(255,255,255,0.25); }
+    .btn-outline { background: #fff; color: #1a3a5c; border: 1px solid #c5cdd6; }
+    .btn-outline:hover { background: #f0f4f8; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-green { background: #2e7d32; color: #fff; }
+    .btn-green:hover { background: #1b5e20; }
+    .btn-sm { padding: 3px 8px; font-size: 0.72rem; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 20px 20px 60px; }
+
+    .kpi-bar { margin-bottom: 18px; position: sticky; top: 0; z-index: 10; background: #f4f5f7; padding: 10px 0 6px; display: flex; flex-direction: column; gap: 10px; }
+    .kpi-card { background: #fff; border-radius: 8px; padding: 11px 15px; box-shadow: 0 1px 4px rgba(0,0,0,.08); border-top: 3px solid #1a3a5c; }
+    .kpi-card.green { border-top-color: #2e7d32; }
+    .kpi-card.orange { border-top-color: #e65100; }
+    .kpi-card.blue { border-top-color: #1565c0; }
+    .kpi-card.red { border-top-color: #dc2626; }
+    .kpi-label { font-size: 0.68rem; color: #666; text-transform: uppercase; letter-spacing: .5px; }
+    .kpi-value { font-size: 1.3rem; font-weight: 700; margin: 3px 0 1px; color: #1a3a5c; }
+    .kpi-card.green .kpi-value { color: #2e7d32; }
+    .kpi-card.orange .kpi-value { color: #e65100; }
+    .kpi-card.red .kpi-value { color: #dc2626; }
+    .kpi-sub { font-size: 0.68rem; color: #888; }
+
+    /* KPI contrats */
+    .kpi-contrats-row { display: grid; gap: 12px; }
+    .kpi-contrats-row.n1 { grid-template-columns: 1fr; }
+    .kpi-contrats-row.n2 { grid-template-columns: 1fr 1fr; }
+    .kpi-contrat { background: #fff; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .kpi-contrat-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+    .kpi-contrat-nom { font-weight: 700; font-size: 0.95rem; }
+    .kpi-contrat-periode { font-size: 0.78rem; color: #666; }
+    .kpi-contrat-jauge { position: relative; height: 18px; background: #f1f5f9; border-radius: 9px; overflow: hidden; margin-bottom: 8px; }
+    .jauge-fill { height: 100%; transition: width 0.3s; }
+    .jauge-label { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 0.72rem; font-weight: 700; color: #1f2937; }
+    .kpi-contrat-stats { font-size: 0.82rem; color: #444; line-height: 1.6; }
+    .kpi-compact-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+    .tabs-nav { display: flex; gap: 2px; border-bottom: 2px solid #e0e4e8; margin-bottom: 20px; }
+    .tab-btn { padding: 7px 16px; border: none; background: none; font-size: 0.85rem; font-weight: 600; color: #666; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s; }
+    .tab-btn:hover { color: #1a3a5c; }
+    .tab-btn.active { color: #1a3a5c; border-bottom-color: #1a3a5c; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 18px 22px; margin-bottom: 18px; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .card-title { font-size: 0.9rem; font-weight: 700; color: #1a3a5c; }
+
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.8rem; }
+    thead th { background: #f0f4f8; color: #444; font-weight: 600; text-align: left; padding: 7px 9px; white-space: nowrap; border-bottom: 2px solid #dde1e7; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .3px; }
+    thead th.amount, td.amount { text-align: right; }
+    tbody tr { border-bottom: 1px solid #f0f0f0; }
+    tbody tr:hover { background: #fafbfd; }
+    tbody tr.section-row:hover { background: #1a3a5c; }
+    tbody td { padding: 6px 9px; }
+    .total-row { background: #e8edf4; font-weight: 700; border-top: 2px solid #1a3a5c; }
+    .section-row { background: #1a3a5c; color: #fff; font-weight: 700; }
+    .section-row td { padding: 5px 9px; }
+    .subsection-row { background: #f0f4f8; font-weight: 600; color: #1a3a5c; }
+    .subsection-row td { padding: 5px 9px; }
+    .detail-sub-row td { color: #555; padding-left: 22px !important; background: #fafbfd; }
+    .solde-pos { color: #2e7d32; font-weight: 700; }
+    .solde-neg { color: #dc2626; font-weight: 700; }
+
+    /* Badges contrat */
+    .contrat-badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 700; }
+    .contrat-badge.none { background: #f3f4f6; color: #9ca3af; }
+    .sortable-th { cursor: pointer; user-select: none; white-space: nowrap; }
+    .sortable-th:hover { background: #e8edf4; }
+    .sort-icon { margin-left: 3px; opacity: 0.3; font-size: 0.68rem; }
+    .sortable-th.sorted .sort-icon { opacity: 1; }
+    .statut-badge { display: inline-block; padding: 2px 7px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; }
+    .statut-valide { background: #dcfce7; color: #166534; }
+    .statut-cours { background: #dbeafe; color: #1e40af; }
+    .statut-avalidier { background: #fef9c3; color: #854d0e; }
+    .statut-realise { background: #e0f2fe; color: #0369a1; }
+
+    .filters-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+    .filters-bar select { padding: 4px 9px; border: 1px solid #dde1e7; border-radius: 6px; font-size: 0.8rem; background: #fff; }
+    .action-btns { display: flex; gap: 3px; white-space: nowrap; }
+
+    .pf-table input[type="number"] { width: 88px; border: 1px solid #dde1e7; border-radius: 4px; padding: 2px 4px; font-size: 0.76rem; text-align: right; background: #fffbea; font-family: inherit; }
+    .pf-table input[type="number"]:focus { outline: none; border-color: #2563eb; }
+
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 12px; padding: 26px 30px; max-width: 620px; width: 92%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .modal-title { font-size: 0.95rem; font-weight: 700; color: #1a3a5c; }
+    .modal-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #666; padding: 2px 6px; }
+    .modal-close:hover { color: #222; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .form-row.full { grid-template-columns: 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 3px; }
+    .form-group label { font-size: 0.75rem; font-weight: 600; color: #444; }
+    .form-group input, .form-group select, .form-group textarea { padding: 6px 9px; border: 1px solid #dde1e7; border-radius: 6px; font-size: 0.8rem; background: #fff; font-family: inherit; }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.1); }
+    .form-group textarea { resize: vertical; min-height: 56px; }
+    .repartition-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+    .repartition-grid .year-label { font-size: 0.7rem; color: #666; font-weight: 600; text-align: center; }
+    .repartition-grid input { text-align: right; padding: 4px 5px; font-size: 0.76rem; }
+
+    .subv-preview { background: #f0f8f0; border: 1px solid #c3e6c3; border-radius: 6px; padding: 9px 12px; font-size: 0.8rem; color: #166534; margin-bottom: 10px; }
+    .form-divider { height: 1px; background: #e8ecf0; margin: 14px 0; }
+    .form-section-title { font-size: 0.8rem; font-weight: 700; color: #1a3a5c; margin-bottom: 8px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; cursor: pointer; }
+    .checkbox-row input[type="checkbox"] { width: 14px; height: 14px; cursor: pointer; }
+
+    /* Radios contrat (modal item) */
+    .contrat-radio-group { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+    .contrat-radio { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #dde1e7; border-radius: 6px; cursor: pointer; font-size: 0.82rem; }
+    .contrat-radio:hover { background: #f8fafc; }
+    .contrat-radio input[type="radio"] { margin: 0; cursor: pointer; }
+
+    .emprunt-row { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 12px 16px; margin-bottom: 8px; display: flex; align-items: center; gap: 14px; }
+    .emprunt-info { flex: 1; }
+    .emprunt-name { font-weight: 700; color: #1a3a5c; font-size: 0.88rem; }
+    .emprunt-details { font-size: 0.76rem; color: #666; margin-top: 2px; }
+
+    .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+    .chart-card { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 18px; }
+    .chart-card.full { grid-column: 1 / -1; }
+    .chart-card h3 { font-size: 0.85rem; font-weight: 700; color: #1a3a5c; margin-bottom: 10px; }
+    canvas { max-height: 260px; }
+
+    .alert { padding: 10px 14px; border-radius: 6px; font-size: 0.8rem; margin-bottom: 10px; }
+    .alert-info { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+
+    footer { background: #1a3a5c; color: rgba(255,255,255,0.65); text-align: center; padding: 14px; font-size: 0.78rem; margin-top: 32px; }
+    #file-import { display: none; }
+
+    /* Onglet Contrats */
+    .timeline-card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .timeline-grid { position: relative; }
+    .timeline-row { position: relative; height: 32px; margin: 6px 0; background: #f8fafc; border-radius: 4px; }
+    .timeline-bar { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; padding: 0 10px; color: #fff; font-weight: 600; font-size: 0.78rem; display: flex; align-items: center; cursor: pointer; white-space: nowrap; overflow: hidden; }
+    .timeline-marker { position: absolute; top: 0; bottom: 0; border-left: 2px dashed #dc2626; pointer-events: none; }
+    .contrat-card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .contrat-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .contrat-card-header h3 { font-size: 1rem; }
+
+    /* Plan : couverture CoR + années élections */
+    .couverture-cor { display: flex; gap: 4px; margin-bottom: 12px; font-size: 0.7rem; }
+    .couv-annee { flex: 1; text-align: center; padding: 4px; background: #f8fafc; border-radius: 4px; }
+    .couv-annee .year-label { font-weight: 600; color: #555; }
+    .couv-annee .dots { display: flex; gap: 2px; justify-content: center; margin-top: 3px; }
+    .couv-annee .dots span { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .year-elec-2032 { background: #fef9c3 !important; }
+    .year-elec-2033 { background: #dbeafe !important; }
+
+    @media (max-width: 768px) {
+      .kpi-compact-row { grid-template-columns: 1fr 1fr; }
+      .kpi-contrats-row.n2 { grid-template-columns: 1fr; }
+      .charts-grid { grid-template-columns: 1fr; }
+      header { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-circle">
+    <img src="logo_courson_transpa_small400x400.png" alt="Courson" />
+  </div>
+  <div class="header-title">
+    <h1>Contrats Ruraux 2026–2033</h1>
+    <p>Courson-Monteloup · Outil de planification budgétaire</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-secondary" onclick="manualSave()" id="save-btn">💾 Sauvegarder</button>
+    <button class="btn btn-secondary" onclick="openParamsModal()">⚙ Paramètres</button>
+    <label class="btn btn-secondary" style="cursor:pointer">
+      📂 Charger
+      <input type="file" id="file-import" accept=".json" onchange="importJSON(event)" />
+    </label>
+    <button class="btn btn-primary" onclick="exportJSON()">💾 Exporter</button>
+    <a href="documentation-elus.html" target="_blank" class="btn btn-secondary" title="Ouvrir le guide d'utilisation">❓ Aide</a>
+  </div>
+</header>
+
+<main>
+  <div class="kpi-bar" id="kpi-bar"></div>
+
+  <div class="tabs-nav">
+    <button class="tab-btn active" onclick="switchTab('items',this)">📋 Items</button>
+    <button class="tab-btn" onclick="switchTab('contrats',this)">📄 Contrats</button>
+    <button class="tab-btn" onclick="switchTab('plan',this)">📊 Plan de financement</button>
+    <button class="tab-btn" onclick="switchTab('emprunts',this)">💳 Emprunts</button>
+    <button class="tab-btn" onclick="switchTab('charts',this)">📈 Graphiques</button>
+    <button class="tab-btn" onclick="switchTab('elus',this)">👥 Élus</button>
+  </div>
+
+  <!-- Tab: Items -->
+  <div id="tab-items" class="tab-panel active">
+    <div class="filters-bar">
+      <button class="btn btn-green" onclick="openItemModal(null)">+ Ajouter un item</button>
+      <label>Catégorie <select id="filter-cat" onchange="renderItemsTab()"><option value="">Toutes</option></select></label>
+      <label>Contrat <select id="filter-contrat" onchange="renderItemsTab()"><option value="">Tous</option></select></label>
+      <label>Statut <select id="filter-statut" onchange="renderItemsTab()">
+        <option value="">Tous</option>
+        <option value="à valider">À valider</option>
+        <option value="validé">Validé</option>
+        <option value="en cours">En cours</option>
+        <option value="réalisé">Réalisé</option>
+      </select></label>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr id="items-thead-tr"></tr></thead>
+          <tbody id="items-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Contrats -->
+  <div id="tab-contrats" class="tab-panel"></div>
+
+  <!-- Tab: Plan -->
+  <div id="tab-plan" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Plan pluriannuel de trésorerie 2026–2033</span>
+        <span style="font-size:0.74rem;color:#888">Cases jaunes = éditables directement</span>
+      </div>
+      <div class="table-wrap">
+        <table class="pf-table" id="plan-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Emprunts -->
+  <div id="tab-emprunts" class="tab-panel">
+    <div style="margin-bottom:14px">
+      <button class="btn btn-green" onclick="openEmpruntModal(null)">+ Ajouter un emprunt</button>
+    </div>
+    <div id="emprunts-list"></div>
+  </div>
+
+  <!-- Tab: Élus -->
+  <div id="tab-elus" class="tab-panel">
+    <div id="elus-list" style="padding:10px 0">Chargement…</div>
+  </div>
+
+  <!-- Tab: Charts -->
+  <div id="tab-charts" class="tab-panel">
+    <div class="charts-grid">
+      <div class="chart-card"><h3>Flux annuels — Dépenses vs Recettes</h3><canvas id="chartFlux"></canvas></div>
+      <div class="chart-card"><h3>Composition du financement total</h3><canvas id="chartCompo"></canvas></div>
+      <div class="chart-card full"><h3>Solde de trésorerie cumulé</h3><canvas id="chartSolde"></canvas></div>
+    </div>
+  </div>
+</main>
+
+<!-- Modal: Paramètres -->
+<div class="modal-overlay" id="modal-params">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">⚙ Paramètres globaux</span>
+      <button class="modal-close" onclick="closeModal('modal-params')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Taux TVA travaux (%) — base FCTVA</label><input type="number" id="p-taux-fctva" value="10" step="0.1" /></div>
+      <div class="form-group"><label>Trésorerie initiale 2026 (€)</label><input type="number" id="p-tresorerie" value="0" step="1000" /></div>
+    </div>
+    <div class="form-divider"></div>
+    <div class="form-group"><label>Mon nom (version personnelle)</label><input type="text" id="p-username" maxlength="30" placeholder="ex: camille" /></div>
+    <div class="form-divider"></div>
+    <p class="form-section-title">Annuités dette existante par année (€)</p>
+    <div class="repartition-grid" id="dette-grid"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-params')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveParams()">✓ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Item -->
+<div class="modal-overlay" id="modal-item">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="item-modal-title">Ajouter un item</span>
+      <button class="modal-close" onclick="closeModal('modal-item')">✕</button>
+    </div>
+    <input type="hidden" id="edit-item-id" />
+    <div class="form-row">
+      <div class="form-group"><label>Catégorie</label>
+        <select id="f-cat">
+          <option>Routes</option><option>Éclairage</option><option>Mairie divers</option>
+          <option>Cour Oasis</option><option>École bâtiment</option><option>Biodiversité</option>
+          <option>Chemin cyclable</option><option>Parc de loisirs</option><option>MAM</option>
+          <option>Salle polyvalente</option><option>Autre</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group"><label>Description de l'item</label><input type="text" id="f-item" placeholder="Ex : Rue de l'Exemple" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Coût total HT (€)</label><input type="number" id="f-cout" min="0" step="500" oninput="updateSubvPreview()" /></div>
+      <div class="form-group"><label>Statut</label>
+        <select id="f-statut">
+          <option value="à valider">⏳ À valider</option>
+          <option value="validé">✓ Validé</option>
+          <option value="en cours">▶ En cours</option>
+          <option value="réalisé">✅ Réalisé</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-divider"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Année de la dépense</label>
+        <select id="f-annee-dep" data-years onchange="onAnneDepChange()"></select>
+      </div>
+    </div>
+    <div class="form-divider"></div>
+    <p class="form-section-title">Éligibilité</p>
+    <div class="form-row full">
+      <div class="form-group">
+        <label>Rattachement Contrat Rural</label>
+        <div class="contrat-radio-group" id="contrat-radios"></div>
+        <div id="contrat-year-warning" style="display:none;background:#fef9c3;color:#854d0e;border:1px solid #fde68a;border-radius:4px;padding:6px 10px;margin-top:4px;font-size:0.78rem"></div>
+      </div>
+    </div>
+    <div class="form-row" style="align-items:center;margin-top:6px">
+      <div class="form-group">
+        <label class="checkbox-row"><input type="checkbox" id="f-fctva" checked /> Éligible FCTVA</label>
+      </div>
+      <div></div>
+    </div>
+    <div id="cor-details" style="display:none">
+      <div id="subv-preview" class="subv-preview"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Année de versement subvention CoR
+            <span style="font-weight:400;font-size:0.78rem;margin-left:8px">
+              <input type="checkbox" id="f-subv-override" onchange="onSubvOverrideChange()" style="margin-right:3px;vertical-align:middle">personnaliser
+            </span>
+          </label>
+          <select id="f-annee-subv" data-years disabled style="opacity:0.6"></select>
+        </div>
+        <div class="form-group"><label>% acompte à notification</label>
+          <input type="number" id="f-acompte-pct" min="0" max="100" value="0" step="5" oninput="onAcompteChange()" />
+        </div>
+      </div>
+      <div id="acompte-row" class="form-row" style="display:none">
+        <div class="form-group"><label>Année versement acompte</label>
+          <select id="f-annee-acompte" data-years></select>
+        </div>
+        <div></div>
+      </div>
+    </div>
+    <div class="form-divider"></div>
+    <div class="form-row full">
+      <div class="form-group"><label>Notes</label><textarea id="f-notes" placeholder="Informations complémentaires..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-item')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveItem()">✓ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Emprunt -->
+<div class="modal-overlay" id="modal-emprunt">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title" id="emprunt-modal-title">Ajouter un emprunt</span>
+      <button class="modal-close" onclick="closeModal('modal-emprunt')">✕</button>
+    </div>
+    <input type="hidden" id="edit-emp-id" />
+    <div class="form-row">
+      <div class="form-group"><label>Nom</label><input type="text" id="e-nom" placeholder="Ex : Emprunt voirie 2027" /></div>
+      <div class="form-group"><label>Montant (€)</label><input type="number" id="e-montant" min="0" step="1000" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Année de souscription</label>
+        <select id="e-annee" data-years></select>
+      </div>
+      <div class="form-group"><label>Mois de souscription</label>
+        <select id="e-mois"><option value="1">Janvier</option><option value="2">Février</option><option value="3">Mars</option><option value="4">Avril</option><option value="5">Mai</option><option value="6">Juin</option><option value="7">Juillet</option><option value="8">Août</option><option value="9">Septembre</option><option value="10">Octobre</option><option value="11">Novembre</option><option value="12">Décembre</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Durée (années)</label><input type="number" id="e-duree" min="1" max="30" value="15" /></div>
+      <div class="form-group"><label>Taux annuel (%)</label><input type="number" id="e-taux" min="0" max="20" step="0.1" value="3.5" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Type d'amortissement</label>
+        <select id="e-type"><option value="annuites_constantes">Annuités constantes</option><option value="amort_constant">Amortissement constant</option></select>
+      </div>
+      <div class="form-group"><label>Différé (années)</label>
+        <select id="e-differe"><option value="0">Aucun</option><option value="1">1 an</option><option value="2">2 ans</option><option value="3">3 ans</option><option value="4">4 ans</option><option value="5">5 ans</option></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-emprunt')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveEmprunt()">✓ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Contrat -->
+<div class="modal-overlay" id="modal-contrat">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title" id="contrat-modal-title">Modifier le contrat</span>
+      <button class="modal-close" onclick="closeModal('modal-contrat')">✕</button>
+    </div>
+    <input type="hidden" id="edit-contrat-id" />
+    <div class="form-row">
+      <div class="form-group"><label>Nom</label><input type="text" id="c-nom" placeholder="Ex : CoR 1" /></div>
+      <div class="form-group"><label>Couleur</label><input type="color" id="c-couleur" value="#2e7d32" style="height:36px;padding:2px 4px" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Année de début</label><select id="c-annee-debut" data-years></select></div>
+      <div class="form-group"><label>Année de fin</label><select id="c-annee-fin" data-years></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Plafond (€)</label><input type="number" id="c-plafond" min="0" step="10000" value="500000" /></div>
+      <div class="form-group"><label>Taux subvention (%)</label><input type="number" id="c-taux" min="0" max="100" step="1" value="70" /></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-contrat')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveContrat()">✓ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<footer>Mairie de Courson-Monteloup · Contrats Ruraux 2026–2033</footer>
+
+<script>
+const ANNEES = [2026,2027,2028,2029,2030,2031,2032,2033];
+const COULEUR_HORS_COR = "#9ca3af";
+
+const INIT_ITEMS = [
+  // Exemples fictifs : les vraies données sont en base, jamais dans le code.
+  {id:"i01",categorie:"Routes",item:"Exemple : réfection de voirie",cout_ht:10000,annee_depense:2027,contrat_id:"cor1",annee_subvention_cor:"2028",acompte_pct:0,annee_acompte:null,fctva:true,statut:"à valider",notes:""},
+  {id:"i02",categorie:"Mairie divers",item:"Exemple : travaux de bâtiment",cout_ht:20000,annee_depense:2028,contrat_id:"cor1",annee_subvention_cor:"2029",acompte_pct:0,annee_acompte:null,fctva:true,statut:"à valider",notes:""},
+  {id:"i03",categorie:"Éclairage",item:"Exemple : éclairage public",cout_ht:30000,annee_depense:2029,contrat_id:null,annee_subvention_cor:null,acompte_pct:0,annee_acompte:null,fctva:true,statut:"à valider",notes:""},
+];
+
+let state = {
+  version:"2.0",
+  contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70}],
+  parametres:{taux_fctva:0.16404,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0]))},
+  items:JSON.parse(JSON.stringify(INIT_ITEMS)),
+  emprunts:[{id:"ia9r4sk",nom:"Exemple de prêt",montant:100000,annee_souscription:2027,mois_souscription:1,duree_ans:10,taux:3,type:"annuites_constantes"}],
+  virement_fonctionnement:{2026:0,2027:0,2028:0,2029:0,2030:0,2031:0,2032:0,2033:0},
+  ui:{planSubvDeploye:false, userName:''}
+};
+let charts={};
+
+/* ---- Utilitaires ---- */
+const fmt = n => typeof n==='number' ? n.toLocaleString("fr-FR",{maximumFractionDigits:0})+" €" : "—";
+const fmtN = n => typeof n==='number' ? n.toLocaleString("fr-FR",{maximumFractionDigits:0}) : "0";
+const uid = () => 'i'+Math.random().toString(36).slice(2,8);
+let itemSort={col:null,dir:1};
+function sortCol(col){if(itemSort.col===col)itemSort.dir*=-1;else{itemSort.col=col;itemSort.dir=1;}renderItemsTab();}
+
+/* ---- API serveur ---- */
+const API_URL   = 'api/state.php';
+const API_TOKEN = 'ANCIEN_TOKEN_RETIRE';
+const userParam = () => `?user=${encodeURIComponent(state.ui.userName||'')}`;
+
+async function saveToServer(){
+  try{
+    const data={...state,lastModified:new Date().toISOString().slice(0,10)};
+    const resp=await fetch(API_URL+userParam(),{method:'POST',headers:{'Content-Type':'application/json','X-Token':API_TOKEN},body:JSON.stringify(data)});
+    if(!resp.ok){const e=await resp.json().catch(()=>({}));console.warn('Sauvegarde serveur échouée:',e.error||resp.status);}
+  }catch(err){console.warn('Serveur hors-ligne:',err.message);}
+}
+
+async function loadFromServer(){
+  try{
+    const resp=await fetch(API_URL+userParam(),{headers:{'X-Token':API_TOKEN}});
+    if(!resp.ok)return null;
+    return await resp.json();
+  }catch(err){console.warn('Serveur hors-ligne:',err.message);return null;}
+}
+
+/* ---- Persistance localStorage ---- */
+function saveState(){
+  try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}
+  catch(err){console.error("Erreur sauvegarde locale:",err);}
+  saveToServer();
+}
+
+function migrateItems(items){
+  return (items||[]).map(it=>{
+    let newIt={...it};
+    // Ancien format repartition → annee_depense
+    if(!newIt.annee_depense && newIt.repartition){
+      let mx=2027,mv=-1;
+      for(const[a,v] of Object.entries(newIt.repartition)){const n=parseInt(a);if(v>mv){mv=v;mx=n;}}
+      delete newIt.repartition;
+      newIt.annee_depense=mx;
+    }
+    // Ancien format cor:bool → contrat_id
+    if('cor' in newIt){
+      newIt.contrat_id=newIt.cor?"cor1":null;
+      delete newIt.cor;
+    }
+    if(!('contrat_id' in newIt))newIt.contrat_id=null;
+    return newIt;
+  });
+}
+
+function migrateState(loaded){
+  // 1. Créer state.contrats si absent
+  if(!loaded.contrats){
+    loaded.contrats=[{
+      id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,
+      plafond:loaded.parametres?.plafond_cor||500000,
+      taux:loaded.parametres?.taux_cor||0.70
+    }];
+  }
+  // 2. Nettoyer anciens params globaux CoR
+  if(loaded.parametres){
+    delete loaded.parametres.plafond_cor;
+    delete loaded.parametres.taux_cor;
+  }
+  // 3. Migrer items
+  loaded.items=migrateItems(loaded.items);
+  // 4. Étendre à 2033
+  if(!loaded.parametres)loaded.parametres={};
+  if(!loaded.parametres.dette_existante)loaded.parametres.dette_existante={};
+  if(!loaded.virement_fonctionnement)loaded.virement_fonctionnement={};
+  ANNEES.forEach(a=>{
+    if(!(a in loaded.parametres.dette_existante))loaded.parametres.dette_existante[a]=0;
+    if(!(a in loaded.virement_fonctionnement))loaded.virement_fonctionnement[a]=0;
+  });
+  return loaded;
+}
+
+async function loadState(){
+  // 1. Essayer le serveur en priorité
+  const serverData=await loadFromServer();
+  if(serverData && serverData.items && serverData.parametres){
+    const migrated=migrateState(serverData);
+    state.contrats=migrated.contrats;
+    state.parametres={...state.parametres,...migrated.parametres};
+    state.items=migrated.items;
+    state.emprunts=migrated.emprunts||[];
+    state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
+    if(migrated.ui)state.ui={...state.ui,...migrated.ui};
+    try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}catch(e){}
+    return;
+  }
+  // 2. Fallback localStorage
+  const saved=localStorage.getItem("contrat_rural_state");
+  if(saved){
+    try{
+      const data=JSON.parse(saved);
+      const migrated=migrateState(data);
+      state.contrats=migrated.contrats;
+      state.parametres={...state.parametres,...migrated.parametres};
+      state.items=migrated.items;
+      state.emprunts=migrated.emprunts||[];
+      state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
+      if(migrated.ui)state.ui={...state.ui,...migrated.ui};
+    }catch(err){console.warn("Erreur chargement local:",err);}
+  }
+}
+
+function manualSave(){
+  saveState();
+  const btn=document.getElementById("save-btn");
+  const orig=btn.textContent;
+  btn.textContent="✓ Sauvegardé";btn.style.background="#2e7d32";
+  setTimeout(()=>{btn.textContent=orig;btn.style.background="";},2000);
+}
+
+/* ---- Helpers contrats ---- */
+function getContrat(id){return state.contrats.find(c=>c.id===id)||null;}
+
+function itemHorsFenetre(item){
+  if(!item.contrat_id)return false;
+  const c=getContrat(item.contrat_id);
+  if(!c)return false;
+  return item.annee_depense<c.annee_debut||item.annee_depense>c.annee_fin;
+}
+
+/* ---- Calculs CoR ---- */
+function calcCor(){
+  const result={parContrat:{},total:{assiette:0,subvention:0,reste:0,mou:0}};
+  state.contrats.forEach(c=>{
+    const items=state.items.filter(i=>i.contrat_id===c.id);
+    const assiette=items.reduce((s,i)=>s+i.cout_ht,0);
+    const assietteEff=Math.min(assiette,c.plafond);
+    const subvention=Math.round(assietteEff*c.taux);
+    const reste=assietteEff-subvention;
+    const mou=c.plafond-assiette;
+    result.parContrat[c.id]={assiette,assietteEff,subvention,reste,mou,nbItems:items.length};
+    result.total.assiette+=assiette;
+    result.total.subvention+=subvention;
+    result.total.reste+=reste;
+  });
+  result.total.mou=state.contrats.reduce((s,c)=>s+(c.plafond-result.parContrat[c.id].assiette),0);
+  return result;
+}
+
+function subvItem(item){
+  if(!item.contrat_id)return 0;
+  const c=getContrat(item.contrat_id);
+  if(!c)return 0;
+  const items=state.items.filter(i=>i.contrat_id===c.id);
+  const assiette=items.reduce((s,i)=>s+i.cout_ht,0);
+  const teff=assiette>c.plafond?c.plafond/assiette:1;
+  return item.cout_ht*teff*c.taux;
+}
+
+function fctvaItem(item){
+  if(!item.fctva||item.cout_ht<=0)return 0;
+  return item.cout_ht*state.parametres.taux_fctva;
+}
+
+/* ---- Emprunts ---- */
+function annuiteConst(m,r,n){return r===0?m/n:m*r/(1-Math.pow(1+r,-n));}
+function annuiteAn(emp,an){
+  const r=emp.taux/100,n=emp.duree_ans,d=emp.annee_souscription,k=emp.differe_ans||0;
+  if(an<d||an>=d+k+n)return 0;
+  const frac=(an===d)?(13-(emp.mois_souscription||1))/12:1;
+  if(an<d+k)return emp.montant*r*frac;
+  const i=an-(d+k);
+  if(emp.type==="annuites_constantes")return annuiteConst(emp.montant,r,n)*frac;
+  const amort_base=emp.montant/n,cap=emp.montant-i*amort_base;
+  return (amort_base+cap*r)*frac;
+}
+function echeancier(emp){
+  const r=emp.taux/100,n=emp.duree_ans,k=emp.differe_ans||0;
+  const rows=[];let cap=emp.montant;
+  const ac=emp.type==="annuites_constantes"?annuiteConst(emp.montant,r,n):null;
+  for(let i=0;i<k;i++){
+    const an=emp.annee_souscription+i;
+    const frac=(i===0)?(13-(emp.mois_souscription||1))/12:1;
+    const int=cap*r*frac;
+    rows.push({an,cap,int,amort:0,ann:int,capFin:cap});
+  }
+  for(let i=0;i<n;i++){
+    const an=emp.annee_souscription+k+i;
+    const frac=(i===0&&k===0)?(13-(emp.mois_souscription||1))/12:1;
+    const int=cap*r*frac;
+    const amort=ac?Math.max(0,ac*frac-int):emp.montant/n*frac;
+    const ann=int+amort;
+    const capFin=Math.max(0,cap-amort);
+    rows.push({an,cap,int,amort,ann,capFin});
+    cap=capFin;
+  }
+  return rows;
+}
+
+/* ---- Plan de financement ---- */
+function calcPlan(){
+  const p=state.parametres;
+  const pl={};
+  ANNEES.forEach(a=>{
+    pl[a]={travaux:0,tcat:{},remb:0,remp:{},dette:p.dette_existante[a]||0,subv:0,subv_par_contrat:{},fctva:0,emp_new:0,vir:state.virement_fonctionnement[a]||0};
+    state.contrats.forEach(c=>pl[a].subv_par_contrat[c.id]=0);
+  });
+  for(const item of state.items){
+    const a=item.annee_depense;
+    if(ANNEES.includes(a)&&item.cout_ht>0){pl[a].travaux+=item.cout_ht;pl[a].tcat[item.categorie]=(pl[a].tcat[item.categorie]||0)+item.cout_ht;}
+  }
+  for(const item of state.items){
+    if(!item.contrat_id)continue;
+    const sv=subvItem(item);if(sv<=0)continue;
+    const acompte=sv*(item.acompte_pct||0)/100;
+    const solde=sv-acompte;
+    if(acompte>0&&item.annee_acompte){
+      const aa=parseInt(item.annee_acompte);
+      if(ANNEES.includes(aa)){pl[aa].subv+=acompte;pl[aa].subv_par_contrat[item.contrat_id]=(pl[aa].subv_par_contrat[item.contrat_id]||0)+acompte;}
+    }
+    const as=parseInt(item.annee_subvention_cor);
+    if(ANNEES.includes(as)){pl[as].subv+=solde;pl[as].subv_par_contrat[item.contrat_id]=(pl[as].subv_par_contrat[item.contrat_id]||0)+solde;}
+  }
+  for(const item of state.items){
+    if(!item.fctva||item.cout_ht<=0)continue;
+    const af=item.annee_depense+1;
+    if(ANNEES.includes(af))pl[af].fctva+=fctvaItem(item);
+  }
+  for(const emp of state.emprunts){
+    const a=emp.annee_souscription;
+    if(ANNEES.includes(a))pl[a].emp_new+=emp.montant;
+    for(const an of ANNEES){const ann=annuiteAn(emp,an);if(ann>0){pl[an].remb+=ann;pl[an].remp[emp.nom]=(pl[an].remp[emp.nom]||0)+ann;}}
+  }
+  let cum=p.tresorerie_initiale;
+  for(const a of ANNEES){
+    const d=pl[a];
+    d.dep=d.travaux+d.remb+d.dette;
+    d.rec=d.subv+d.fctva+d.emp_new+d.vir;
+    d.sol=d.rec-d.dep;
+    cum+=d.sol;d.cum=cum;
+  }
+  return pl;
+}
+
+/* ---- fillYearSelects ---- */
+function fillYearSelects(){
+  document.querySelectorAll('select[data-years]').forEach(sel=>{
+    const current=sel.value;
+    sel.innerHTML=ANNEES.map(a=>`<option value="${a}">${a}</option>`).join('');
+    if(current)sel.value=current;
+  });
+}
+
+/* ---- Render KPIs ---- */
+function renderKPIs(){
+  const cor=calcCor();
+  const pl=calcPlan();
+  const totalFctva=Math.round(ANNEES.reduce((s,a)=>s+pl[a].fctva,0));
+  const n=state.contrats.length;
+  let html=`<div class="kpi-contrats-row n${n}">`;
+  state.contrats.forEach(c=>{
+    const pc=cor.parContrat[c.id]||{assiette:0,subvention:0,mou:0};
+    const fillPct=c.plafond>0?pc.assiette/c.plafond*100:0;
+    const jaugeColor=fillPct>100?"#dc2626":fillPct>90?"#f59e0b":c.couleur;
+    const mouColor=pc.mou<0?"#dc2626":pc.mou<50000?"#e65100":"#2e7d32";
+    html+=`<div class="kpi-contrat" style="border-left:4px solid ${c.couleur}">
+      <div class="kpi-contrat-header">
+        <span class="kpi-contrat-nom" style="color:${c.couleur}">◉ ${c.nom}</span>
+        <span class="kpi-contrat-periode">${c.annee_debut}–${c.annee_fin}</span>
+      </div>
+      <div class="kpi-contrat-jauge">
+        <div class="jauge-fill" style="width:${Math.min(fillPct,100).toFixed(1)}%;background:${jaugeColor}"></div>
+        <span class="jauge-label">${fillPct.toFixed(0)}%</span>
+      </div>
+      <div class="kpi-contrat-stats">
+        Assiette : <b>${fmt(Math.round(pc.assiette))}</b> / ${fmt(c.plafond)}<br>
+        Subvention : <b>${fmt(pc.subvention)}</b> · ${pc.mou<0?"⚠ Dépassement":"Mou"} : <b style="color:${mouColor}">${fmt(Math.abs(Math.round(pc.mou)))}</b>
+      </div>
+    </div>`;
+  });
+  html+=`</div>`;
+  const mc=cor.total.mou<0?"red":cor.total.mou<50000?"orange":"blue";
+  html+=`<div class="kpi-compact-row">
+    <div class="kpi-card blue"><div class="kpi-label">Total assiette CoR</div><div class="kpi-value">${fmt(Math.round(cor.total.assiette))}</div><div class="kpi-sub">tous contrats</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Total subventions</div><div class="kpi-value">${fmt(cor.total.subvention)}</div><div class="kpi-sub">Région 40% + Dépt 30%</div></div>
+    <div class="kpi-card orange"><div class="kpi-label">Reste à charge</div><div class="kpi-value">${fmt(Math.round(cor.total.reste))}</div><div class="kpi-sub">total commune</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">taux ${(state.parametres.taux_fctva*100).toFixed(3)}%</div></div>
+  </div>`;
+  document.getElementById("kpi-bar").innerHTML=html;
+}
+
+/* ---- Render Items ---- */
+function renderItemsTab(){
+  const fc=document.getElementById("filter-cat").value;
+  const fs=document.getElementById("filter-statut").value;
+  const fcont=document.getElementById("filter-contrat");
+  const prevCont=fcont.value;
+  fcont.innerHTML='<option value="">Contrat : Tous</option>'+
+    state.contrats.map(c=>`<option value="${c.id}">${c.nom}</option>`).join("")+
+    '<option value="none">⚪ Hors CoR</option>';
+  if(prevCont)fcont.value=prevCont;
+  const fcontVal=fcont.value;
+
+  const cats=[...new Set(state.items.map(i=>i.categorie))].sort();
+  const sel=document.getElementById("filter-cat");
+  const prev=sel.value;
+  sel.innerHTML='<option value="">Toutes</option>'+cats.map(c=>`<option value="${c}"${c===prev?" selected":""}>${c}</option>`).join("");
+
+  let items=state.items;
+  if(fc)items=items.filter(i=>i.categorie===fc);
+  if(fs)items=items.filter(i=>i.statut===fs);
+  if(fcontVal==="none")items=items.filter(i=>!i.contrat_id);
+  else if(fcontVal)items=items.filter(i=>i.contrat_id===fcontVal);
+
+  const statutOrd={'à valider':0,'en cours':1,'validé':2,'réalisé':3};
+  const sortKey=(it)=>{switch(itemSort.col){
+    case'cat':return it.categorie;case'item':return it.item;
+    case'cout':return it.cout_ht;case'annee_dep':return it.annee_depense||9999;
+    case'cor':return it.contrat_id||'zzz';case'subv':return it.contrat_id?subvItem(it):0;
+    case'annee_subv':return parseInt(it.annee_subvention_cor)||9999;
+    case'fctva':return fctvaItem(it);
+    case'statut':return statutOrd[it.statut]??0;
+    default:return 0;}};
+  if(itemSort.col)items=[...items].sort((a,b)=>{const va=sortKey(a),vb=sortKey(b);return va<vb?-itemSort.dir:va>vb?itemSort.dir:0;});
+
+  const th=(label,col,cls)=>{const sorted=itemSort.col===col;const icon=sorted?(itemSort.dir===1?'↑':'↓'):'↕';return`<th class="${cls||''}${col?' sortable-th'+(sorted?' sorted':''):''}" ${col?`onclick="sortCol('${col}')"`:''}>${label}${col?`<span class="sort-icon">${icon}</span>`:''}</th>`;};
+  document.getElementById("items-thead-tr").innerHTML=th('Catégorie','cat')+th('Item','item')+th('Coût HT','cout','amount')+th('Année','annee_dep')+th('Contrat','cor')+th('Subv. CoR','subv','amount')+th('Année subv.','annee_subv')+th('FCTVA','fctva','amount')+th('Statut','statut')+th('Actions',null);
+
+  const statLabel=s=>s==="à valider"?"⏳ à valider":s==="validé"?"✓ validé":s==="en cours"?"▶ en cours":"✅ réalisé";
+  const statCls=s=>s==="validé"?"statut-valide":s==="en cours"?"statut-cours":s==="réalisé"?"statut-realise":"statut-avalidier";
+
+  const badgeCont=item=>{
+    if(!item.contrat_id)return`<span class="contrat-badge none">—</span>`;
+    const c=getContrat(item.contrat_id);
+    if(!c)return`<span class="contrat-badge none">?</span>`;
+    const warn=itemHorsFenetre(item)?` <span title="Année hors fenêtre du ${c.nom} (${c.annee_debut}–${c.annee_fin})">⚠️</span>`:'';
+    return`<span class="contrat-badge" style="background:${c.couleur}22;color:${c.couleur}">${c.nom}</span>${warn}`;
+  };
+
+  document.getElementById("items-tbody").innerHTML=
+    items.map(it=>`<tr>
+      <td>${it.categorie}</td>
+      <td title="${it.notes||''}">${it.item}${it.notes?" 📝":""}</td>
+      <td class="amount">${fmt(it.cout_ht)}</td>
+      <td style="text-align:center">${it.annee_depense||"—"}</td>
+      <td>${badgeCont(it)}</td>
+      <td class="amount">${it.contrat_id?fmt(Math.round(subvItem(it))):"—"}</td>
+      <td style="text-align:center;font-size:0.78rem">${it.contrat_id?it.annee_subvention_cor:"—"}</td>
+      <td class="amount">${it.fctva?fmt(Math.round(fctvaItem(it))):"—"}</td>
+      <td><span class="statut-badge ${statCls(it.statut)}">${statLabel(it.statut)}</span></td>
+      <td><div class="action-btns">
+        <button class="btn btn-outline btn-sm" onclick="openItemModal('${it.id}')">✏</button>
+        <button class="btn btn-danger btn-sm" onclick="delItem('${it.id}')">🗑</button>
+      </div></td>
+    </tr>`).join("")
+    +`<tr class="total-row">
+      <td colspan="2">TOTAL (${items.length} items)</td>
+      <td class="amount">${fmt(items.reduce((s,i)=>s+i.cout_ht,0))}</td>
+      <td></td>
+      <td style="font-size:0.73rem">CoR: ${fmt(items.filter(i=>i.contrat_id).reduce((s,i)=>s+i.cout_ht,0))}</td>
+      <td class="amount">${fmt(Math.round(items.filter(i=>i.contrat_id).reduce((s,i)=>s+subvItem(i),0)))}</td>
+      <td></td>
+      <td class="amount">${fmt(Math.round(items.reduce((s,i)=>s+fctvaItem(i),0)))}</td>
+      <td colspan="2"></td>
+    </tr>`;
+}
+
+/* ---- Render Contrats ---- */
+function renderContratsTab(){
+  const cor=calcCor();
+  const n=ANNEES.length;
+  const first=ANNEES[0];
+
+  // Timeline
+  let tlHtml=`<div class="timeline-card">
+    <h3 style="font-size:0.85rem;font-weight:700;color:#1a3a5c;margin-bottom:12px">Fenêtres temporelles</h3>
+    <div class="timeline-grid">
+      <div style="display:grid;grid-template-columns:repeat(8,1fr);margin-bottom:4px">
+        ${ANNEES.map(a=>`<div style="text-align:center;font-size:0.72rem;font-weight:600;color:${a>=2032?'#dc2626':'#555'}">${a}${a===2032||a===2033?' 🗳️':''}</div>`).join("")}
+      </div>`;
+
+  state.contrats.forEach(c=>{
+    const pc=cor.parContrat[c.id]||{assiette:0};
+    const fill=c.plafond>0?Math.min(pc.assiette/c.plafond*100,100).toFixed(0):0;
+    const leftPct=(c.annee_debut-first)/n*100;
+    const widthPct=(c.annee_fin-c.annee_debut+1)/n*100;
+    tlHtml+=`<div class="timeline-row">
+      <div class="timeline-bar" style="left:${leftPct}%;width:${widthPct}%;background:${c.couleur}"
+           title="${c.nom} · ${c.annee_debut}–${c.annee_fin} · ${fill}% rempli">${c.nom}</div>
+    </div>`;
+  });
+  tlHtml+=`</div></div>`;
+
+  // Cartes détaillées
+  let cardsHtml=state.contrats.map(c=>{
+    const pc=cor.parContrat[c.id]||{assiette:0,subvention:0,mou:0,nbItems:0};
+    const fillPct=c.plafond>0?Math.min(pc.assiette/c.plafond*100,100):0;
+    const jaugeColor=fillPct>100?"#dc2626":fillPct>90?"#f59e0b":c.couleur;
+    const mouColor=pc.mou<0?"#dc2626":pc.mou<50000?"#e65100":"#2e7d32";
+    return`<div class="contrat-card" style="border-top:4px solid ${c.couleur}">
+      <div class="contrat-card-header">
+        <h3 style="color:${c.couleur}">◉ ${c.nom}</h3>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-outline btn-sm" onclick="openContratModal('${c.id}')">✏ Modifier</button>
+          ${state.contrats.length>1?`<button class="btn btn-danger btn-sm" onclick="deleteContrat('${c.id}')">🗑</button>`:""}
+        </div>
+      </div>
+      <div style="font-size:0.82rem;color:#444;line-height:1.8">
+        <div>Période : <b>${c.annee_debut}–${c.annee_fin}</b> · Plafond : <b>${fmt(c.plafond)}</b> · Taux : <b>${Math.round(c.taux*100)}%</b></div>
+        <div class="kpi-contrat-jauge" style="margin:8px 0">
+          <div class="jauge-fill" style="width:${fillPct.toFixed(1)}%;background:${jaugeColor}"></div>
+          <span class="jauge-label">${fillPct.toFixed(0)}%</span>
+        </div>
+        <div>Items : <b>${pc.nbItems}</b> · Assiette : <b>${fmt(Math.round(pc.assiette))}</b> · Subvention : <b>${fmt(pc.subvention)}</b> · Mou : <b style="color:${mouColor}">${fmt(Math.abs(Math.round(pc.mou)))}</b></div>
+      </div>
+    </div>`;
+  }).join("");
+
+  const addBtn=state.contrats.length<2?`<button class="btn btn-green" onclick="addSecondContrat()" style="margin-bottom:16px">+ Ajouter un CoR 2</button>`:"";
+
+  const helpHtml=`<div class="alert alert-info">
+    <b>ℹ Rappel</b> · Plafond CoR : 500 000 € HT · Taux : 70% (Région 40% + Département 30%) · Durée : 6 ans maximum · Un nouveau CoR ne peut être signé qu'après solde substantiel du précédent.
+  </div>`;
+
+  document.getElementById("tab-contrats").innerHTML=tlHtml+addBtn+cardsHtml+helpHtml;
+}
+
+/* ---- Render Plan ---- */
+function renderPlanTab(){
+  const pl=calcPlan();
+
+  const tdCls=a=>a===2032?'amount year-elec-2032':a===2033?'amount year-elec-2033':'amount';
+  const hdr=ANNEES.map(a=>{
+    const cls=tdCls(a);
+    const icon=a===2032||a===2033?' 🗳️':'';
+    const title=a===2032?' title="Présidentielles 2032"':a===2033?' title="Municipales 2033"':'';
+    const actifs=state.contrats.filter(c=>a>=c.annee_debut&&a<=c.annee_fin);
+    const dots=actifs.length
+      ?actifs.map(c=>`<span style="width:7px;height:7px;border-radius:50%;background:${c.couleur};display:inline-block;margin:0 1px" title="${c.nom}"></span>`).join("")
+      :`<span style="width:7px;height:7px;border-radius:50%;background:#e5e7eb;display:inline-block"></span>`;
+    return`<th class="${cls}"${title}><div>${a}${icon}</div><div style="margin-top:3px;text-align:center">${dots}</div></th>`;
+  }).join("")+`<th class="amount">TOTAL</th>`;
+
+  const row=(label,vals,cls,pad)=>{
+    const t=vals.reduce((s,v)=>s+v,0);
+    return`<tr class="${cls||''}"><td${pad?` style="padding-left:${pad}px"`:""}>${label}</td>${vals.map((v,i)=>`<td class="${tdCls(ANNEES[i])}">${fmtN(Math.round(v))}</td>`).join("")}<td class="amount">${fmtN(Math.round(t))}</td></tr>`;
+  };
+
+  let h=`<thead><tr><th style="min-width:200px">Poste</th>${hdr}</tr></thead><tbody>`;
+  h+=`<tr class="section-row"><td colspan="${ANNEES.length+2}">DÉPENSES</td></tr>`;
+  h+=row("▶ Travaux (total)",ANNEES.map(a=>pl[a].travaux),"subsection-row");
+  const cats=[...new Set(state.items.map(i=>i.categorie))];
+  for(const c of cats){const v=ANNEES.map(a=>pl[a].tcat[c]||0);if(v.some(x=>x>0))h+=row("↳ "+c,v,"detail-sub-row",20);}
+  h+=row("▶ Remb. emprunts",ANNEES.map(a=>pl[a].remb),"subsection-row");
+  for(const emp of state.emprunts){const v=ANNEES.map(a=>annuiteAn(emp,a));if(v.some(x=>x>0))h+=row("↳ "+emp.nom,v,"detail-sub-row",20);}
+  const dv=ANNEES.map(a=>pl[a].dette);if(dv.some(x=>x>0))h+=row("↳ Dette existante",dv,"detail-sub-row",20);
+  h+=row("TOTAL DÉPENSES",ANNEES.map(a=>pl[a].dep),"total-row");
+
+  h+=`<tr class="section-row"><td colspan="${ANNEES.length+2}">RECETTES</td></tr>`;
+
+  if(state.contrats.length===1){
+    const c=state.contrats[0];
+    h+=row(`▶ Subvention ${c.nom}`,ANNEES.map(a=>pl[a].subv),"subsection-row");
+  } else {
+    const dep=state.ui.planSubvDeploye;
+    const chev=dep?"▾":"▸";
+    h+=`<tr class="subsection-row"><td><span style="cursor:pointer;user-select:none" onclick="togglePlanSubv()">${chev} Subventions CoR (total)</span></td>${ANNEES.map((a,i)=>`<td class="${tdCls(a)}">${fmtN(Math.round(pl[a].subv))}</td>`).join("")}<td class="amount">${fmtN(Math.round(ANNEES.reduce((s,a)=>s+pl[a].subv,0)))}</td></tr>`;
+    if(dep){
+      state.contrats.forEach(c=>{
+        h+=row(`↳ dont ${c.nom}`,ANNEES.map(a=>pl[a].subv_par_contrat[c.id]||0),"detail-sub-row",20);
+      });
+    }
+  }
+
+  h+=row("FCTVA (N+1)",ANNEES.map(a=>pl[a].fctva),"subsection-row");
+  h+=row("▶ Emprunts (déblocage)",ANNEES.map(a=>pl[a].emp_new),"subsection-row");
+  const virCells=ANNEES.map((a,i)=>`<td class="${tdCls(a)}"><input type="number" min="0" step="1000" value="${Math.round(pl[a].vir)}" onchange="updVir(${a},this.value)" /></td>`).join("");
+  h+=`<tr class="subsection-row"><td>Virement fonctionnement</td>${virCells}<td class="amount">${fmtN(Math.round(ANNEES.reduce((s,a)=>s+pl[a].vir,0)))}</td></tr>`;
+  h+=row("TOTAL RECETTES",ANNEES.map(a=>pl[a].rec),"total-row");
+
+  h+=`<tr class="section-row"><td colspan="${ANNEES.length+2}">SOLDE</td></tr>`;
+  const solCells=ANNEES.map(a=>{const v=Math.round(pl[a].sol);return`<td class="${tdCls(a)} ${v>=0?'solde-pos':'solde-neg'}">${fmtN(v)}</td>`;}).join("");
+  h+=`<tr style="font-weight:700"><td>Solde annuel</td>${solCells}<td></td></tr>`;
+  const cumCells=ANNEES.map(a=>{const v=Math.round(pl[a].cum);return`<td class="${tdCls(a)} ${v>=0?'solde-pos':'solde-neg'}">${fmtN(v)}</td>`;}).join("");
+  h+=`<tr style="font-weight:700;border-top:2px solid #1a3a5c"><td>Solde cumulé</td>${cumCells}<td></td></tr>`;
+  h+=`</tbody>`;
+  document.getElementById("plan-table").innerHTML=h;
+}
+
+function togglePlanSubv(){state.ui.planSubvDeploye=!state.ui.planSubvDeploye;renderPlanTab();}
+function updVir(an,val){state.virement_fonctionnement[an]=parseFloat(val)||0;renderPlanTab();renderKPIs();if(document.getElementById("tab-charts").classList.contains("active"))renderChartsTab();saveState();}
+
+/* ---- Render Emprunts ---- */
+const MOIS_COURTS=["","Jan","Fév","Mar","Avr","Mai","Jun","Jul","Aoû","Sep","Oct","Nov","Déc"];
+function renderEmpruntsTab(){
+  const el=document.getElementById("emprunts-list");
+  if(!state.emprunts.length){el.innerHTML=`<div class="alert alert-info">Aucun emprunt. Cliquez sur "+ Ajouter un emprunt".</div>`;return;}
+  el.innerHTML=state.emprunts.map(emp=>{
+    const r=emp.taux/100;
+    const al=emp.type==="annuites_constantes"?fmt(Math.round(annuiteConst(emp.montant,r,emp.duree_ans))):"variable";
+    const moisLbl=MOIS_COURTS[emp.mois_souscription||1];
+    const rows=echeancier(emp);
+    const amortHtml=`<div id="am-${emp.id}" style="display:none;margin:0 0 12px 16px"><div class="card" style="padding:12px"><div class="table-wrap"><table>
+      <thead><tr><th>Année</th><th class="amount">Capital début</th><th class="amount">Intérêts</th><th class="amount">Amort.</th><th class="amount">Annuité</th><th class="amount">Capital fin</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td>${r.an}</td><td class="amount">${fmtN(Math.round(r.cap))}</td><td class="amount">${fmtN(Math.round(r.int))}</td><td class="amount">${fmtN(Math.round(r.amort))}</td><td class="amount">${fmtN(Math.round(r.ann))}</td><td class="amount">${fmtN(Math.round(r.capFin))}</td></tr>`).join("")}</tbody>
+    </table></div></div></div>`;
+    return`<div class="emprunt-row">
+      <div class="emprunt-info"><div class="emprunt-name">${emp.nom}</div>
+      <div class="emprunt-details">${fmt(emp.montant)} · ${emp.annee_souscription} (${moisLbl}) · ${emp.duree_ans} ans · ${emp.taux}%${emp.differe_ans?` · différé ${emp.differe_ans} an${emp.differe_ans>1?"s":""}`:""} · annuité ≈ ${al} · ${emp.type==="annuites_constantes"?"Ann. constantes":"Amort. constant"}</div></div>
+      <div class="action-btns">
+        <button class="btn btn-outline btn-sm" onclick="toggleAmort('${emp.id}')">📋 Échéancier</button>
+        <button class="btn btn-outline btn-sm" onclick="openEmpruntModal('${emp.id}')">✏</button>
+        <button class="btn btn-danger btn-sm" onclick="delEmp('${emp.id}')">🗑</button>
+      </div>
+    </div>${amortHtml}`;
+  }).join("");
+}
+function toggleAmort(id){const el=document.getElementById("am-"+id);el.style.display=el.style.display==="none"?"block":"none";}
+
+/* ---- Render Charts ---- */
+function renderChartsTab(){
+  const pl=calcPlan();
+  const dep=ANNEES.map(a=>Math.round(pl[a].dep));
+  const rec=ANNEES.map(a=>Math.round(pl[a].rec));
+  const cum=ANNEES.map(a=>Math.round(pl[a].cum));
+
+  if(charts.flux)charts.flux.destroy();
+  charts.flux=new Chart(document.getElementById("chartFlux").getContext("2d"),{
+    type:"bar",data:{labels:ANNEES.map(String),datasets:[
+      {label:"Dépenses",data:dep,backgroundColor:"rgba(220,38,38,0.7)",borderRadius:3},
+      {label:"Recettes",data:rec,backgroundColor:"rgba(46,125,50,0.7)",borderRadius:3}
+    ]},options:{responsive:true,plugins:{legend:{position:"bottom"}},scales:{y:{ticks:{callback:v=>(v/1000).toFixed(0)+"k€"}}}}
+  });
+
+  const subvParContrat=state.contrats.map(c=>({
+    label:`Subv. ${c.nom}`,
+    value:Math.round(state.items.filter(i=>i.contrat_id===c.id).reduce((s,i)=>s+subvItem(i),0)),
+    color:c.couleur
+  }));
+  const tfc=Math.round(state.items.reduce((s,i)=>s+fctvaItem(i),0));
+  const tem=state.emprunts.reduce((s,e)=>s+e.montant,0);
+  const tvir=Math.round(ANNEES.reduce((s,a)=>s+(state.virement_fonctionnement[a]||0),0));
+
+  if(charts.compo)charts.compo.destroy();
+  charts.compo=new Chart(document.getElementById("chartCompo").getContext("2d"),{
+    type:"doughnut",
+    data:{
+      labels:[...subvParContrat.map(x=>x.label),"FCTVA (N+1)","Emprunts","Autofinancement"],
+      datasets:[{
+        data:[...subvParContrat.map(x=>x.value),tfc,tem,tvir],
+        backgroundColor:[...subvParContrat.map(x=>x.color),"#0288d1","#e65100","#7b1fa2"],
+        borderWidth:2,borderColor:"#fff"
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{position:"right"},tooltip:{callbacks:{label:c=>c.label+": "+c.raw.toLocaleString("fr-FR")+" €"}}}}
+  });
+
+  if(charts.solde)charts.solde.destroy();
+  charts.solde=new Chart(document.getElementById("chartSolde").getContext("2d"),{
+    type:"bar",
+    data:{
+      labels:ANNEES.map(String),
+      datasets:[{
+        label:"Solde cumulé",
+        data:cum,
+        backgroundColor:cum.map((v,i)=>{
+          const a=ANNEES[i];
+          const pale=a===2032||a===2033;
+          return v>=0?(pale?"rgba(46,125,50,0.45)":"rgba(46,125,50,0.75)"):(pale?"rgba(220,38,38,0.45)":"rgba(220,38,38,0.75)");
+        }),
+        borderRadius:3
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>(v/1000).toFixed(0)+"k€"},grid:{color:c=>c.tick.value===0?"#dc2626":"#e5e7eb",lineWidth:c=>c.tick.value===0?2:1}}}}
+  });
+}
+
+/* ---- Modals ---- */
+function openModal(id){document.getElementById(id).classList.add("open");}
+function closeModal(id){document.getElementById(id).classList.remove("open");}
+
+function openParamsModal(){
+  const p=state.parametres;
+  document.getElementById("p-taux-fctva").value=p.taux_fctva*100;
+  document.getElementById("p-tresorerie").value=p.tresorerie_initiale;
+  document.getElementById("p-username").value=state.ui.userName||'';
+  const g=document.getElementById("dette-grid");
+  g.innerHTML=ANNEES.map(a=>`<div class="year-label">${a}</div>`).join("")+ANNEES.map(a=>`<input type="number" id="d-${a}" min="0" step="1000" value="${p.dette_existante[a]||0}" />`).join("");
+  openModal("modal-params");
+}
+function saveParams(){
+  const p=state.parametres;
+  p.taux_fctva=(parseFloat(document.getElementById("p-taux-fctva").value)||10)/100;
+  p.tresorerie_initiale=parseInt(document.getElementById("p-tresorerie").value)||0;
+  ANNEES.forEach(a=>p.dette_existante[a]=parseInt(document.getElementById("d-"+a).value)||0);
+  state.ui.userName=(document.getElementById("p-username").value||'').trim().slice(0,30);
+  closeModal("modal-params");renderAll();saveState();
+}
+
+function openItemModal(id){
+  const isNew=id===null;
+  document.getElementById("item-modal-title").textContent=isNew?"Ajouter un item":"Modifier l'item";
+  document.getElementById("edit-item-id").value=isNew?"":id;
+  const it=isNew?null:state.items.find(i=>i.id===id);
+  document.getElementById("f-cat").value=it?it.categorie:"Routes";
+  document.getElementById("f-item").value=it?it.item:"";
+  document.getElementById("f-cout").value=it?it.cout_ht:"";
+  document.getElementById("f-statut").value=it?it.statut:"à valider";
+  document.getElementById("f-fctva").checked=it?it.fctva:true;
+  document.getElementById("f-acompte-pct").value=it?(it.acompte_pct||0):0;
+  document.getElementById("f-notes").value=it?it.notes:"";
+
+  fillYearSelects();
+  document.getElementById("f-annee-dep").value=it?(it.annee_depense||2027):2027;
+
+  // Radios contrat
+  const contratId=it?(it.contrat_id||""):"";
+  const cor=calcCor();
+  const radiosHtml=`<label class="contrat-radio">
+      <input type="radio" name="f-contrat" value="" ${!contratId?"checked":""} onchange="onContratChange()">
+      <span>⚪ Aucun (hors CoR)</span>
+    </label>`+
+    state.contrats.map(c=>{
+      const pc=cor.parContrat[c.id]||{mou:0};
+      const mouLabel=pc.mou>=0?` · mou : ${fmt(Math.round(pc.mou))}`:" · ⚠️ dépassement";
+      return`<label class="contrat-radio" style="border-left:3px solid ${c.couleur}">
+        <input type="radio" name="f-contrat" value="${c.id}" ${contratId===c.id?"checked":""} onchange="onContratChange()">
+        <span style="color:${c.couleur}">◉ ${c.nom} (${c.annee_debut}–${c.annee_fin})${mouLabel}</span>
+      </label>`;
+    }).join("");
+  document.getElementById("contrat-radios").innerHTML=radiosHtml;
+
+  // Année subvention override
+  document.getElementById("f-subv-override").checked=false;
+  document.getElementById("f-annee-subv").disabled=true;
+  document.getElementById("f-annee-subv").style.opacity="0.6";
+  document.getElementById("f-annee-subv").value=defaultAnneeSubv();
+  if(it&&it.annee_subvention_cor&&it.annee_subvention_cor!==document.getElementById("f-annee-subv").value){
+    document.getElementById("f-subv-override").checked=true;
+    document.getElementById("f-annee-subv").disabled=false;
+    document.getElementById("f-annee-subv").style.opacity="1";
+    document.getElementById("f-annee-subv").value=it.annee_subvention_cor;
+  }
+  document.getElementById("f-annee-acompte").value=it&&it.annee_acompte?it.annee_acompte:"2026";
+
+  onContratChange();onAcompteChange();
+  openModal("modal-item");
+}
+
+function onContratChange(){
+  const contratId=document.querySelector('input[name="f-contrat"]:checked')?.value||"";
+  document.getElementById("cor-details").style.display=contratId?"block":"none";
+  if(contratId)updateSubvPreview();
+  checkItemYearWarning();
+}
+function checkItemYearWarning(){
+  const contratId=document.querySelector('input[name="f-contrat"]:checked')?.value||"";
+  const warnEl=document.getElementById("contrat-year-warning");
+  if(!contratId){warnEl.style.display="none";return;}
+  const c=getContrat(contratId);
+  if(!c){warnEl.style.display="none";return;}
+  const annee=parseInt(document.getElementById("f-annee-dep").value);
+  if(annee<c.annee_debut||annee>c.annee_fin){
+    warnEl.textContent=`⚠️ Année ${annee} hors fenêtre du ${c.nom} (${c.annee_debut}–${c.annee_fin})`;
+    warnEl.style.display="block";
+  } else {
+    warnEl.style.display="none";
+  }
+}
+function onSubvOverrideChange(){
+  const checked=document.getElementById("f-subv-override").checked;
+  const sel=document.getElementById("f-annee-subv");
+  sel.disabled=!checked;sel.style.opacity=checked?"1":"0.6";
+  if(!checked)sel.value=defaultAnneeSubv();
+}
+function defaultAnneeSubv(){
+  return String(parseInt(document.getElementById("f-annee-dep").value)+1);
+}
+function onAnneDepChange(){
+  if(!document.getElementById("f-subv-override").checked)
+    document.getElementById("f-annee-subv").value=defaultAnneeSubv();
+  updateSubvPreview();
+  checkItemYearWarning();
+}
+function updateSubvPreview(){
+  const contratId=document.querySelector('input[name="f-contrat"]:checked')?.value||"";
+  if(!contratId)return;
+  const c=getContrat(contratId);
+  if(!c)return;
+  const cout=parseFloat(document.getElementById("f-cout").value)||0;
+  const editId=document.getElementById("edit-item-id").value;
+  const corTot=state.items.filter(i=>i.contrat_id===contratId&&i.id!==editId).reduce((s,i)=>s+i.cout_ht,0)+cout;
+  const teff=corTot>c.plafond?c.plafond/corTot:1;
+  const sv=cout*teff*c.taux;
+  document.getElementById("subv-preview").innerHTML=`Subvention ${c.nom} estimée : <strong>${fmt(Math.round(sv))}</strong>${corTot>c.plafond?` (écrêtage, assiette ${fmt(Math.round(corTot))})` :""}`;
+}
+function onAcompteChange(){
+  const p=parseFloat(document.getElementById("f-acompte-pct").value)||0;
+  document.getElementById("acompte-row").style.display=p>0?"grid":"none";
+}
+function saveItem(){
+  const id=document.getElementById("edit-item-id").value;
+  const cout=parseFloat(document.getElementById("f-cout").value)||0;
+  const contratId=document.querySelector('input[name="f-contrat"]:checked')?.value||"";
+  const ap=parseFloat(document.getElementById("f-acompte-pct").value)||0;
+  const it={
+    id:id||uid(),
+    categorie:document.getElementById("f-cat").value,
+    item:document.getElementById("f-item").value.trim(),
+    cout_ht:cout,
+    annee_depense:parseInt(document.getElementById("f-annee-dep").value),
+    contrat_id:contratId||null,
+    annee_subvention_cor:contratId?document.getElementById("f-annee-subv").value:null,
+    acompte_pct:ap,
+    annee_acompte:ap>0?document.getElementById("f-annee-acompte").value:null,
+    fctva:document.getElementById("f-fctva").checked,
+    statut:document.getElementById("f-statut").value,
+    notes:document.getElementById("f-notes").value.trim()
+  };
+  if(!it.item){alert("Veuillez saisir une description.");return;}
+  if(id){const i=state.items.findIndex(x=>x.id===id);if(i>=0)state.items[i]=it;}
+  else{state.items.push(it);}
+  closeModal("modal-item");renderAll();saveState();
+}
+function delItem(id){
+  const it=state.items.find(i=>i.id===id);
+  if(it&&confirm(`Supprimer "${it.item}" ?`)){state.items=state.items.filter(i=>i.id!==id);renderAll();saveState();}
+}
+
+/* ---- Contrat Modal ---- */
+function openContratModal(id){
+  const c=getContrat(id);
+  document.getElementById("contrat-modal-title").textContent=c?`Modifier ${c.nom}`:"Nouveau contrat";
+  document.getElementById("edit-contrat-id").value=id||"";
+  fillYearSelects();
+  document.getElementById("c-nom").value=c?c.nom:"CoR";
+  document.getElementById("c-couleur").value=c?c.couleur:"#2e7d32";
+  document.getElementById("c-annee-debut").value=c?c.annee_debut:2026;
+  document.getElementById("c-annee-fin").value=c?c.annee_fin:2031;
+  document.getElementById("c-plafond").value=c?c.plafond:500000;
+  document.getElementById("c-taux").value=c?Math.round(c.taux*100):70;
+  openModal("modal-contrat");
+}
+function saveContrat(){
+  const id=document.getElementById("edit-contrat-id").value;
+  const nom=document.getElementById("c-nom").value.trim()||id;
+  const annee_debut=parseInt(document.getElementById("c-annee-debut").value);
+  const annee_fin=parseInt(document.getElementById("c-annee-fin").value);
+  const plafond=parseInt(document.getElementById("c-plafond").value)||500000;
+  const taux=(parseFloat(document.getElementById("c-taux").value)||70)/100;
+  const couleur=document.getElementById("c-couleur").value;
+  if(annee_fin<annee_debut){alert("L'année de fin doit être ≥ à l'année de début.");return;}
+  const outsideItems=state.items.filter(i=>i.contrat_id===id&&(i.annee_depense<annee_debut||i.annee_depense>annee_fin));
+  if(outsideItems.length>0){
+    if(!confirm(`${outsideItems.length} item(s) seront hors-fenêtre :\n${outsideItems.map(i=>i.item).join(", ")}\n\nContinuer ?`))return;
+  }
+  const idx=state.contrats.findIndex(x=>x.id===id);
+  if(idx>=0)state.contrats[idx]={...state.contrats[idx],nom,annee_debut,annee_fin,plafond,taux,couleur};
+  closeModal("modal-contrat");saveState();renderAll();
+}
+function addSecondContrat(){
+  state.contrats.push({id:"cor2",nom:"CoR 2",couleur:"#1565c0",annee_debut:2030,annee_fin:2033,plafond:500000,taux:0.70});
+  saveState();renderAll();
+}
+function deleteContrat(id){
+  if(state.contrats.length===1){alert("Impossible de supprimer le dernier contrat.");return;}
+  const items=state.items.filter(i=>i.contrat_id===id);
+  if(items.length>0){
+    if(!confirm(`${items.length} items sont rattachés à ce contrat. Ils seront détachés (hors CoR). Continuer ?`))return;
+    state.items.forEach(i=>{if(i.contrat_id===id)i.contrat_id=null;});
+  }
+  state.contrats=state.contrats.filter(c=>c.id!==id);
+  saveState();renderAll();
+}
+
+/* ---- Emprunt Modal ---- */
+function openEmpruntModal(id){
+  const isNew=id===null;
+  document.getElementById("emprunt-modal-title").textContent=isNew?"Ajouter un emprunt":"Modifier l'emprunt";
+  document.getElementById("edit-emp-id").value=isNew?"":id;
+  const emp=isNew?null:state.emprunts.find(e=>e.id===id);
+  fillYearSelects();
+  document.getElementById("e-nom").value=emp?emp.nom:"";
+  document.getElementById("e-montant").value=emp?emp.montant:"";
+  document.getElementById("e-annee").value=emp?emp.annee_souscription:"2027";
+  document.getElementById("e-duree").value=emp?emp.duree_ans:15;
+  document.getElementById("e-taux").value=emp?emp.taux:3.5;
+  document.getElementById("e-type").value=emp?emp.type:"annuites_constantes";
+  document.getElementById("e-mois").value=emp?(emp.mois_souscription||1):1;
+  document.getElementById("e-differe").value=emp?(emp.differe_ans||0):0;
+  openModal("modal-emprunt");
+}
+function saveEmprunt(){
+  const id=document.getElementById("edit-emp-id").value;
+  const emp={id:id||uid(),nom:document.getElementById("e-nom").value.trim()||"Emprunt",montant:parseFloat(document.getElementById("e-montant").value)||0,annee_souscription:parseInt(document.getElementById("e-annee").value),mois_souscription:parseInt(document.getElementById("e-mois").value)||1,duree_ans:parseInt(document.getElementById("e-duree").value)||15,taux:parseFloat(document.getElementById("e-taux").value)||0,type:document.getElementById("e-type").value,differe_ans:parseInt(document.getElementById("e-differe").value)||0};
+  if(id){const i=state.emprunts.findIndex(e=>e.id===id);if(i>=0)state.emprunts[i]=emp;}
+  else{state.emprunts.push(emp);}
+  closeModal("modal-emprunt");renderAll();saveState();
+}
+function delEmp(id){
+  const emp=state.emprunts.find(e=>e.id===id);
+  if(emp&&confirm(`Supprimer "${emp.nom}" ?`)){state.emprunts=state.emprunts.filter(e=>e.id!==id);renderAll();saveState();}
+}
+
+/* ---- Tabs ---- */
+function switchTab(name,btn){
+  document.querySelectorAll(".tab-panel").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+  document.getElementById("tab-"+name).classList.add("active");
+  btn.classList.add("active");
+  if(name==="charts")renderChartsTab();
+  if(name==="contrats")renderContratsTab();
+  if(name==="elus")renderElusTab();
+}
+
+async function renderElusTab(){
+  const el=document.getElementById("elus-list");
+  const moi=state.ui.userName||'';
+  if(!moi){
+    el.innerHTML=`<div style="padding:16px;background:#fff3cd;border-radius:8px;border:1px solid #ffc107">
+      ⚠️ Définissez votre nom dans <button class="btn btn-outline btn-sm" onclick="openParams()">⚙ Paramètres</button> pour activer votre version personnelle.
+    </div>`;
+    return;
+  }
+  el.innerHTML='<p style="color:#888">Chargement de la liste…</p>';
+  try{
+    const resp=await fetch(API_URL+'?action=list',{headers:{'X-Token':API_TOKEN}});
+    if(!resp.ok)throw new Error('HTTP '+resp.status);
+    const list=await resp.json();
+    if(!list.length){el.innerHTML='<p style="color:#888">Aucun fichier sur le serveur.</p>';return;}
+    const fmt=d=>new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    let html=`<table style="width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">
+      <thead><tr style="background:#f0f4f8;font-size:.75rem;text-transform:uppercase;color:#666">
+        <th style="padding:10px 14px;text-align:left">Élu</th>
+        <th style="padding:10px 14px;text-align:left">Dernière modif.</th>
+        <th style="padding:10px 14px;text-align:right">Action</th>
+      </tr></thead><tbody>`;
+    for(const f of list){
+      const estMoi=f.user===moi;
+      html+=`<tr style="border-top:1px solid #e8edf2">
+        <td style="padding:10px 14px;font-weight:${estMoi?'700':'400'}">${f.label}${estMoi?' <span style="font-size:.7rem;color:#2e7d32">(moi)</span>':''}</td>
+        <td style="padding:10px 14px;color:#555">${fmt(f.lastModified)}</td>
+        <td style="padding:10px 14px;text-align:right">${estMoi?'—':`<button class="btn btn-outline btn-sm" onclick="dupliquerFichier('${f.user}')">⬇ Dupliquer</button>`}</td>
+      </tr>`;
+    }
+    html+='</tbody></table>';
+    el.innerHTML=html;
+  }catch(err){el.innerHTML=`<p style="color:#dc2626">Erreur : ${err.message}</p>`;}
+}
+
+async function dupliquerFichier(fromUser){
+  const moi=state.ui.userName||'';
+  if(!moi){alert("Définissez d'abord votre nom dans Paramètres.");return;}
+  const label=fromUser===''?'Partagé':fromUser;
+  if(!confirm(`Remplacer votre fichier par celui de "${label}" ?\nVotre travail actuel sera écrasé.`))return;
+  try{
+    const resp=await fetch(`${API_URL}?action=copy&from=${encodeURIComponent(fromUser)}&to=${encodeURIComponent(moi)}`,
+      {method:'POST',headers:{'X-Token':API_TOKEN}});
+    if(!resp.ok)throw new Error('HTTP '+resp.status);
+    const serverData=await loadFromServer();
+    if(serverData&&serverData.items&&serverData.parametres){
+      const migrated=migrateState(serverData);
+      state.contrats=migrated.contrats;
+      state.parametres={...state.parametres,...migrated.parametres};
+      state.items=migrated.items;
+      state.emprunts=migrated.emprunts||[];
+      state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
+      if(migrated.ui)state.ui={...state.ui,...migrated.ui};
+      saveState();renderAll();
+      alert(`Fichier de "${label}" chargé ✓`);
+    }
+  }catch(err){alert('Erreur : '+err.message);}
+}
+
+/* ---- Export / Import ---- */
+function exportJSON(){
+  const data={...state,lastModified:new Date().toISOString().slice(0,10)};
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download=`contrat_rural_${data.lastModified}.json`;
+  a.click();URL.revokeObjectURL(a.href);
+}
+function importJSON(ev){
+  const file=ev.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const d=JSON.parse(e.target.result);
+      if(!d.items||!d.parametres)throw new Error("Format invalide");
+      const migrated=migrateState(d);
+      state.contrats=migrated.contrats;
+      state.parametres={...state.parametres,...migrated.parametres};
+      state.items=migrated.items;
+      state.emprunts=migrated.emprunts||[];
+      state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
+      renderAll();saveState();alert("Fichier chargé ✓");
+    }catch(err){alert("Erreur: "+err.message);}
+  };
+  r.readAsText(file);ev.target.value="";
+}
+
+/* ---- Init ---- */
+function renderAll(){
+  renderKPIs();renderItemsTab();renderPlanTab();renderEmpruntsTab();
+  if(document.getElementById("tab-charts").classList.contains("active"))renderChartsTab();
+  if(document.getElementById("tab-contrats").classList.contains("active"))renderContratsTab();
+}
+loadState().then(()=>{
+  renderAll();
+  document.querySelectorAll(".modal-overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("open");}));
+});
+</script>
+</body>
+</html>

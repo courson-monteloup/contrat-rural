@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guide d'utilisation — Outil Contrats Ruraux | Courson-Monteloup</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --color-primary: #1a3a5c;
+            --color-accent-green: #2e7d32;
+            --color-accent-blue: #1565c0;
+            --color-accent-orange: #f57c00;
+            --color-accent-red: #c62828;
+            --color-light-bg: #f5f5f5;
+            --color-border: #e0e0e0;
+            --color-text-dark: #212121;
+            --color-text-light: #666;
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --spacing-xs: 8px;
+            --spacing-sm: 12px;
+            --spacing-md: 16px;
+            --spacing-lg: 24px;
+            --spacing-xl: 32px;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font-family);
+            color: var(--color-text-dark);
+            line-height: 1.6;
+            background: white;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--color-primary) 0%, #2c5aa0 100%);
+            color: white;
+            padding: var(--spacing-xl);
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: var(--spacing-sm);
+            font-weight: 700;
+        }
+
+        header .logo {
+            font-size: 3rem;
+            margin-bottom: var(--spacing-md);
+        }
+
+        header p {
+            font-size: 1.1rem;
+            opacity: 0.95;
+            margin-top: var(--spacing-sm);
+        }
+
+        /* Layout */
+        .container {
+            display: flex;
+            max-width: 1400px;
+            margin: 0 auto;
+            min-height: calc(100vh - 200px);
+        }
+
+        /* Sidebar Navigation */
+        nav.sidebar {
+            width: 280px;
+            background: var(--color-light-bg);
+            padding: var(--spacing-lg);
+            border-right: 1px solid var(--color-border);
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        nav.sidebar h3 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            color: var(--color-text-light);
+            margin-bottom: var(--spacing-md);
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        nav.sidebar ul {
+            list-style: none;
+        }
+
+        nav.sidebar li {
+            margin-bottom: var(--spacing-xs);
+        }
+
+        nav.sidebar a {
+            display: block;
+            padding: var(--spacing-sm) var(--spacing-md);
+            color: var(--color-text-dark);
+            text-decoration: none;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            font-size: 0.95rem;
+        }
+
+        nav.sidebar a:hover {
+            background: white;
+            color: var(--color-primary);
+            border-left: 3px solid var(--color-accent-green);
+            padding-left: calc(var(--spacing-md) - 3px);
+        }
+
+        nav.sidebar a.active {
+            background: white;
+            color: var(--color-primary);
+            border-left: 3px solid var(--color-accent-green);
+            padding-left: calc(var(--spacing-md) - 3px);
+            font-weight: 600;
+        }
+
+        /* Main Content */
+        main {
+            flex: 1;
+            padding: var(--spacing-xl);
+            background: white;
+        }
+
+        section {
+            margin-bottom: var(--spacing-xl) * 2;
+            scroll-margin-top: 100px;
+        }
+
+        section h2 {
+            font-size: 2rem;
+            color: var(--color-primary);
+            margin-bottom: var(--spacing-md);
+            border-bottom: 3px solid var(--color-accent-green);
+            padding-bottom: var(--spacing-sm);
+        }
+
+        section h3 {
+            font-size: 1.3rem;
+            color: var(--color-primary);
+            margin-top: var(--spacing-lg);
+            margin-bottom: var(--spacing-sm);
+        }
+
+        section h4 {
+            font-size: 1.1rem;
+            color: var(--color-text-dark);
+            margin-top: var(--spacing-md);
+            margin-bottom: var(--spacing-sm);
+            font-weight: 600;
+        }
+
+        p {
+            margin-bottom: var(--spacing-md);
+            color: var(--color-text-light);
+        }
+
+        /* Lists */
+        ul, ol {
+            margin-left: var(--spacing-lg);
+            margin-bottom: var(--spacing-md);
+        }
+
+        li {
+            margin-bottom: var(--spacing-sm);
+            color: var(--color-text-light);
+        }
+
+        /* Cards & Boxes */
+        .quick-guide {
+            background: var(--color-light-bg);
+            border-left: 4px solid var(--color-accent-green);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+            border-radius: 4px;
+        }
+
+        .quick-guide ol {
+            margin-left: var(--spacing-lg);
+        }
+
+        .quick-guide li {
+            margin-bottom: var(--spacing-md);
+            font-weight: 500;
+        }
+
+        .info-box {
+            background: #e8f5e9;
+            border-left: 4px solid var(--color-accent-green);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+            border-radius: 4px;
+        }
+
+        .warning-box {
+            background: #fff3e0;
+            border-left: 4px solid var(--color-accent-orange);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+            border-radius: 4px;
+        }
+
+        .glossary-term {
+            margin-bottom: var(--spacing-lg);
+            padding-bottom: var(--spacing-md);
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .glossary-term:last-child {
+            border-bottom: none;
+        }
+
+        .term-name {
+            font-weight: 700;
+            color: var(--color-primary);
+            font-size: 1.05rem;
+            margin-bottom: var(--spacing-xs);
+        }
+
+        .term-def {
+            color: var(--color-text-light);
+            margin-bottom: var(--spacing-sm);
+        }
+
+        /* FAQ */
+        .faq-item {
+            margin-bottom: var(--spacing-lg);
+            padding: var(--spacing-lg);
+            background: var(--color-light-bg);
+            border-radius: 4px;
+            border-left: 4px solid var(--color-accent-blue);
+        }
+
+        .faq-question {
+            font-weight: 700;
+            color: var(--color-primary);
+            margin-bottom: var(--spacing-sm);
+            font-size: 1.05rem;
+        }
+
+        .faq-answer {
+            color: var(--color-text-light);
+            line-height: 1.7;
+        }
+
+        /* Badge & Chips */
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-right: var(--spacing-sm);
+        }
+
+        .badge-green {
+            background: #c8e6c9;
+            color: var(--color-accent-green);
+        }
+
+        .badge-blue {
+            background: #bbdefb;
+            color: var(--color-accent-blue);
+        }
+
+        .badge-gray {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            margin-bottom: var(--spacing-lg);
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th {
+            background: var(--color-primary);
+            color: white;
+            padding: var(--spacing-md);
+            text-align: left;
+            font-weight: 600;
+        }
+
+        td {
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        tr:hover {
+            background: var(--color-light-bg);
+        }
+
+        /* Footer */
+        footer {
+            background: var(--color-primary);
+            color: white;
+            text-align: center;
+            padding: var(--spacing-lg);
+            margin-top: var(--spacing-xl) * 2;
+            font-size: 0.9rem;
+        }
+
+        footer a {
+            color: #90caf9;
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Code Block */
+        code {
+            background: var(--color-light-bg);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: "Monaco", "Courier New", monospace;
+            color: #c62828;
+            font-size: 0.9em;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .container {
+                flex-direction: column;
+            }
+
+            nav.sidebar {
+                width: 100%;
+                height: auto;
+                position: static;
+                border-right: none;
+                border-bottom: 1px solid var(--color-border);
+                display: flex;
+                flex-wrap: wrap;
+                gap: var(--spacing-lg);
+            }
+
+            nav.sidebar h3 {
+                flex-basis: 100%;
+            }
+
+            nav.sidebar ul {
+                display: flex;
+                flex-wrap: wrap;
+                gap: var(--spacing-sm);
+            }
+
+            nav.sidebar a {
+                padding: var(--spacing-sm) var(--spacing-md);
+            }
+
+            header h1 {
+                font-size: 1.8rem;
+            }
+
+            main {
+                padding: var(--spacing-lg);
+            }
+        }
+
+        @media (max-width: 600px) {
+            header h1 {
+                font-size: 1.4rem;
+            }
+
+            header .logo {
+                font-size: 2rem;
+            }
+
+            section h2 {
+                font-size: 1.5rem;
+            }
+
+            main {
+                padding: var(--spacing-md);
+            }
+
+            nav.sidebar {
+                padding: var(--spacing-md);
+            }
+        }
+
+        /* Print */
+        @media print {
+            nav.sidebar {
+                display: none;
+            }
+
+            .container {
+                max-width: 100%;
+            }
+
+            section {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">🏛️</div>
+        <h1>Guide d'utilisation</h1>
+        <p>Outil Contrats Ruraux 2026–2033</p>
+        <p>Courson-Monteloup</p>
+    </header>
+
+    <div class="container">
+        <nav class="sidebar">
+            <h3>📑 Navigation</h3>
+            <ul>
+                <li><a href="#introduction" onclick="setActive(this)">Introduction</a></li>
+                <li><a href="#guide-rapide" onclick="setActive(this)">Guide rapide (5 min)</a></li>
+                <li><a href="#onglet-items" onclick="setActive(this)">Onglet Items</a></li>
+                <li><a href="#onglet-contrats" onclick="setActive(this)">Onglet Contrats</a></li>
+                <li><a href="#onglet-plan" onclick="setActive(this)">Plan de financement</a></li>
+                <li><a href="#onglet-emprunts" onclick="setActive(this)">Onglet Emprunts</a></li>
+                <li><a href="#onglet-graphiques" onclick="setActive(this)">Onglet Graphiques</a></li>
+                <li><a href="#onglet-elus" onclick="setActive(this)">Onglet Élus</a></li>
+                <li><a href="#glossaire" onclick="setActive(this)">Glossaire CoR</a></li>
+                <li><a href="#faq" onclick="setActive(this)">Questions fréquentes</a></li>
+            </ul>
+        </nav>
+
+        <main>
+            <!-- Introduction -->
+            <section id="introduction">
+                <h2>📖 Introduction</h2>
+
+                <p>Bienvenue sur l'<strong>Outil Contrats Ruraux</strong> de Courson-Monteloup. Cet outil a été conçu pour vous aider à planifier, budgéter et suivre les grands projets municipaux financés dans le cadre des <strong>Contrats Ruraux (CoR)</strong> avec l'État, la Région Île-de-France et le Département de l'Essonne.</p>
+
+                <h3>À quoi sert cet outil ?</h3>
+                <p>Il permet de :</p>
+                <ul>
+                    <li><strong>Lister tous les projets et dépenses</strong> prévisionnels (items) : voirie, école, eau, énergie, etc.</li>
+                    <li><strong>Calculer automatiquement les subventions</strong> attendues (70% du coût HT, dans la limite du plafond)</li>
+                    <li><strong>Simuler plusieurs scénarios</strong> : ajouter un nouveau projet, modifier les dates, évaluer l'impact</li>
+                    <li><strong>Visualiser la trésorerie pluriannuelle</strong> (2026–2033) et anticiper les besoins d'emprunt</li>
+                    <li><strong>Collaborer entre élus</strong> : chacun a sa version personnelle sur le serveur</li>
+                </ul>
+
+                <h3>Qui peut l'utiliser ?</h3>
+                <p>Tous les élus impliqués en finance/projets :</p>
+                <ul>
+                    <li>Adjoint au maire (maîtrise d'ouvrage)</li>
+                    <li>Trésorier municipal</li>
+                    <li>Conseillers responsables de projets sectoriels (école, voirie, etc.)</li>
+                    <li>Responsables administratifs</li>
+                </ul>
+
+                <h3>Durée d'apprentissage</h3>
+                <ul>
+                    <li><strong>5–10 min</strong> : comprendre le guide rapide (lire ci-après)</li>
+                    <li><strong>30–45 min</strong> : explorer les 5 onglets principaux</li>
+                    <li><strong>1–2h</strong> : maîtriser complètement (cas avancés, multi-contrats, historique)</li>
+                </ul>
+
+                <h3>Flux typique de travail</h3>
+                <ol>
+                    <li><strong>Créer/modifier les items</strong> → Onglet "Items" (projets de dépense)</li>
+                    <li><strong>Ajuster les paramètres des contrats</strong> → Onglet "Contrats" (plafonds, durées, taux)</li>
+                    <li><strong>Simuler les coûts et subventions</strong> → KPI bar + onglet "Plan de financement"</li>
+                    <li><strong>Planifier les emprunts si nécessaire</strong> → Onglet "Emprunts"</li>
+                    <li><strong>Valider avec le conseil municipal</strong> → Exporter onglet "Plan" + "Graphiques"</li>
+                </ol>
+
+                <div class="info-box">
+                    <strong>💡 Conseil :</strong> Commencez par le guide rapide ci-dessous, puis explorez chaque onglet à votre rythme. Un glossaire complet des termes CoR se trouve en fin de document.
+                </div>
+            </section>
+
+            <!-- Guide Rapide -->
+            <section id="guide-rapide">
+                <h2>⚡ Guide rapide (5 min)</h2>
+
+                <div class="quick-guide">
+                    <ol>
+                        <li><strong>Activation "Ma version"</strong><br>
+                            Ouvrir l'onglet "👥 Élus" → Entrez votre nom → Votre fichier personnel est créé sur le serveur
+                        </li>
+                        <li><strong>Ajouter un projet (item)</strong><br>
+                            Onglet "📋 Items" → Bouton "➕ Ajouter" → Remplir : Nom, Coût HT, Catégorie, Année dépense, sélectionner Contrat (CoR 1 ou CoR 2)
+                        </li>
+                        <li><strong>Voir les calculs automatiques</strong><br>
+                            La <strong>KPI bar</strong> au-dessus affiche en temps réel : Assiette CoR, Subvention (70%), Reste à financer, FCTVA
+                        </li>
+                        <li><strong>Consulter le plan budgétaire</strong><br>
+                            Onglet "📊 Plan de financement" → Tableau 2026–2033 avec années colorées (2032–2033 = année électorale 🗳️)
+                        </li>
+                        <li><strong>Exporter pour le conseil</strong><br>
+                            Bouton "💾 Exporter" (haut de page) → Fichier JSON sauvegardé → Partager avec collègues ou imprimer tableau
+                        </li>
+                    </ol>
+                </div>
+
+                <p><strong>Et voilà !</strong> Vous avez la base. Pour aller plus loin, lisez la description détaillée de chaque onglet ci-dessous.</p>
+            </section>
+
+            <!-- Onglet Items -->
+            <section id="onglet-items">
+                <h2>📋 Onglet Items</h2>
+
+                <p>Cet onglet centralise la liste de tous vos projets et dépenses. C'est la <strong>saisie des données</strong>.</p>
+
+                <h3>Structure du tableau</h3>
+                <p>Chaque ligne représente un "item" (une dépense prévue). Les colonnes sont :</p>
+                <ul>
+                    <li><strong>Nom</strong> — Titre du projet (ex: "Rénovation toiture école")</li>
+                    <li><strong>Coût HT</strong> — Montant en euros, hors taxes</li>
+                    <li><strong>Catégorie</strong> — Type (Scolaire, Voirie, Eau/Assainissement, Énergie, etc.)</li>
+                    <li><strong>Année dépense</strong> — Année où les travaux/achats sont facturés (2026–2033)</li>
+                    <li><strong>Statut</strong> — Phase du projet (Étude, Maîtrise d'ouvrage, En cours, Réalisé)</li>
+                    <li><strong>Contrat</strong> — Affectation CoR :
+                        <span class="badge badge-green">CoR 1</span> (2026–2031)
+                        <span class="badge badge-blue">CoR 2</span> (2030–2033)
+                        <span class="badge badge-gray">Hors-CoR</span> (budget municipal seul)
+                    </li>
+                </ul>
+
+                <h3>Actions possibles</h3>
+                <ul>
+                    <li><strong>➕ Ajouter</strong> — Bouton en haut. Un modal s'ouvre pour saisir l'item</li>
+                    <li><strong>✎️ Éditer</strong> — Cliquer sur une ligne pour la modifier</li>
+                    <li><strong>🗑️ Supprimer</strong> — Icône poubelle à droite de chaque ligne</li>
+                    <li><strong>⚠️ Avertissement</strong> — Badge orange si année dépense hors fenêtre du contrat rattaché (ex: item 2034 mais CoR 1 se termine 2031)</li>
+                </ul>
+
+                <h3>Filtres</h3>
+                <p>Trois filtres en haut du tableau :</p>
+                <ul>
+                    <li><strong>Catégorie</strong> — Voir uniquement items Scolaire, Voirie, etc.</li>
+                    <li><strong>Contrat</strong> — Afficher CoR 1, CoR 2, ou Hors-CoR seulement</li>
+                    <li><strong>Statut</strong> — Filtrer par phase projet</li>
+                </ul>
+
+                <h3>Tri</h3>
+                <p>Cliquer sur l'en-tête d'une colonne pour trier (croissant/décroissant). Ex: trier par Coût pour voir les projets les plus chers.</p>
+
+                <div class="info-box">
+                    <strong>💡 Cas d'usage :</strong> "Je veux voir tous les items scolaires en 2027"<br>
+                    → Filtrer Catégorie = "Scolaire" + Année = 2027 → Vérifier si tous sont affectés à CoR 1 ou CoR 2
+                </div>
+            </section>
+
+            <!-- Onglet Contrats -->
+            <section id="onglet-contrats">
+                <h2>📄 Onglet Contrats</h2>
+
+                <p>Cet onglet gère les <strong>paramètres des Contrats Ruraux</strong> eux-mêmes.</p>
+
+                <h3>Timeline visuelle</h3>
+                <p>Barre horizontale de 2026 à 2033. Chaque contrat est affiché avec sa durée et sa couleur :</p>
+                <ul>
+                    <li><span class="badge badge-green">CoR 1</span> <strong>2026–2031</strong> (vert) — contrat principal, signature probable 2026</li>
+                    <li><span class="badge badge-blue">CoR 2</span> <strong>2030–2033</strong> (bleu) — optionnel, pour projets hors fenêtre CoR 1</li>
+                </ul>
+
+                <h3>Cartes contrat</h3>
+                <p>Sous la timeline, deux cartes (une par contrat actif) affichant :</p>
+                <ul>
+                    <li><strong>Nom</strong> (ex: "CoR 1 Courson")</li>
+                    <li><strong>Couleur</strong> (pour distinction visuelle dans les autres onglets)</li>
+                    <li><strong>Durée</strong> (année début — année fin)</li>
+                    <li><strong>Plafond HT</strong> (montant max subventionnable) — Courson: 500 000€</li>
+                    <li><strong>Taux</strong> (% subvention) — Courson: 70% (40% Région + 30% Département)</li>
+                    <li><strong>Assiette calculée</strong> (somme items CoR 1 ou CoR 2)</li>
+                    <li><strong>Subvention attendue</strong> (Assiette × Taux)</li>
+                    <li><strong>Bouton "✎️ Éditer"</strong></li>
+                </ul>
+
+                <h3>Ajouter un contrat</h3>
+                <p>Si CoR 1 existe mais pas CoR 2, un bouton "<strong>+ Ajouter CoR 2</strong>" apparaît. Cliquer dessus ouvre un modal pour créer le second contrat.</p>
+
+                <h3>Modal édition</h3>
+                <p>En cliquant "✎️ Éditer", vous pouvez modifier :</p>
+                <ul>
+                    <li><strong>Nom</strong> du contrat</li>
+                    <li><strong>Couleur</strong> (picker couleur)</li>
+                    <li><strong>Année début / Année fin</strong> (pour modifier la fenêtre)</li>
+                    <li><strong>Plafond HT</strong> (par défaut 500 000€, modifiable si situation change)</li>
+                    <li><strong>Taux subvention</strong> (par défaut 70%, modifiable si accord autre que Région+Département)</li>
+                </ul>
+
+                <p>Après modification, l'outil recalcule automatiquement :</p>
+                <ul>
+                    <li>Items tombant soudainement hors fenêtre (si dates changées) → ⚠️ badge</li>
+                    <li>Subventions attendues (si taux ou plafond changés)</li>
+                </ul>
+
+                <div class="info-box">
+                    <strong>💡 Cas d'usage :</strong> "On envisage un CoR 2 après 2030, avec un plafond de 600 000€"<br>
+                    → Ajouter CoR 2 → Éditer : 2030–2033, plafond 600k → Voir impact subvention sur items 2032–2033
+                </div>
+            </section>
+
+            <!-- Onglet Plan de financement -->
+            <section id="onglet-plan">
+                <h2>📊 Plan de financement</h2>
+
+                <p>Le <strong>cœur</strong> de votre planification budgétaire pluriannuelle. Tableau 2026–2033 affichant la trésorerie et la couverture CoR.</p>
+
+                <h3>Structure du tableau</h3>
+                <p><strong>Colonnes :</strong> Années 2026, 2027, …, 2033</p>
+                <p><strong>Lignes :</strong></p>
+                <ul>
+                    <li><strong>DÉPENSES</strong>
+                        <ul>
+                            <li>Dépenses CoR 1 (total items affectés CoR 1 chaque année)</li>
+                            <li>Dépenses CoR 2 (si applicable)</li>
+                            <li>Dépenses hors-CoR</li>
+                            <li><em>Amortissement emprunts</em> (si emprunts contractés)</li>
+                        </ul>
+                    </li>
+                    <li><strong>RECETTES</strong>
+                        <ul>
+                            <li>Subventions CoR 1 (70% assiette, plafonnée)</li>
+                            <li>Subventions CoR 2 (si applicable)</li>
+                            <li>FCTVA (Fonds Compensation TVA, si applicable)</li>
+                        </ul>
+                    </li>
+                    <li><strong>SOLDE NET</strong> (Recettes − Dépenses)</li>
+                </ul>
+
+                <h3>Couleurs spéciales</h3>
+                <ul>
+                    <li><strong>2032–2033</strong> — Colonnes teintées <strong>jaune (2032) et bleu (2033)</strong> avec 🗳️ (rappel: année électorale)</li>
+                </ul>
+
+                <h3>Indicateurs de couverture</h3>
+                <p>Dans chaque cellule dépense-année, des points colorés indiquent la couverture CoR :</p>
+                <ul>
+                    <li><strong>🟢 Vert</strong> = couvert par CoR 1</li>
+                    <li><strong>🔵 Bleu</strong> = couvert par CoR 2</li>
+                    <li><strong>Pas de point</strong> = hors-CoR (budget municipal seul)</li>
+                </ul>
+
+                <h3>Lignes dépliables (multi-contrats)</h3>
+                <p>Si 2 contrats actifs, certaines lignes sont dépliables (symbole ▶️) pour montrer les détails :</p>
+                <ul>
+                    <li>Sous-lignes : assiette, subvention, reste à financer par contrat</li>
+                </ul>
+
+                <h3>Totaux de synthèse</h3>
+                <p>Colonne finale (ou ligne basse) affichant :</p>
+                <ul>
+                    <li>Total dépenses pluriannuel</li>
+                    <li>Total subventions</li>
+                    <li>Solde net cumulé (si positif : trésorerie, si négatif : besoin emprunt)</li>
+                </ul>
+
+                <div class="info-box">
+                    <strong>💡 Cas d'usage :</strong> "Montrer au conseil la couverture 2026–2033"<br>
+                    → Exporter ce tableau (bouton 💾) → Imprimer ou intégrer en présentation commission
+                </div>
+
+                <div class="warning-box">
+                    <strong>⚠️ Attention :</strong> Le solde net peut être négatif certaines années (normal : dépenses avant réception subventions). C'est pourquoi les emprunts ou réserves trésorerie sont importants.
+                </div>
+            </section>
+
+            <!-- Onglet Emprunts -->
+            <section id="onglet-emprunts">
+                <h2>💳 Onglet Emprunts</h2>
+
+                <p>Gestion des emprunts obligataires pour financer la partie restante (non couverte par subventions CoR et budget municipal).</p>
+
+                <h3>Tableau emprunts</h3>
+                <ul>
+                    <li><strong>Année emprunt</strong> — Année où l'argent est emprunté</li>
+                    <li><strong>Montant HT</strong> — Euros empruntés (ex: 200 000€)</li>
+                    <li><strong>Taux annuel</strong> — Taux intérêt (ex: 2.5%)</li>
+                    <li><strong>Durée</strong> — Nombre d'années de remboursement (ex: 10 ans)</li>
+                    <li><strong>Type annuités</strong> — "Constante" (versements égaux chaque année) ou "Différée" (intérêts seuls certaines années, puis amortissement)</li>
+                    <li><strong>Amort. annuel calculé</strong> — Montant remboursement (capital + intérêts) chaque année</li>
+                </ul>
+
+                <h3>Actions</h3>
+                <ul>
+                    <li><strong>➕ Ajouter</strong> — Ajouter un nouvel emprunt</li>
+                    <li><strong>✎️ Éditer</strong> — Modifier paramètres</li>
+                    <li><strong>🗑️ Supprimer</strong> — Retirer emprunt</li>
+                </ul>
+
+                <h3>Intégration au Plan de financement</h3>
+                <p>Les amortissements annuels s'ajoutent automatiquement aux dépenses du Plan de financement (ligne "Emprunts"). Vous voyez en temps réel l'impact sur trésorerie.</p>
+
+                <div class="info-box">
+                    <strong>💡 Cas d'usage :</strong> "Emprunter 200 000€ pour financer reste CoR 1, durée 10 ans à 2.5%"<br>
+                    → Ajouter emprunt 2026, 200k, 10 ans, 2.5% → Voir remboursement annuel (~22k/an) intégré au Plan
+                </div>
+            </section>
+
+            <!-- Onglet Graphiques -->
+            <section id="onglet-graphiques">
+                <h2>📈 Onglet Graphiques</h2>
+
+                <p>Visualisations interactives de votre budget (Chart.js). Utiles pour présentations au conseil ou habitants.</p>
+
+                <h3>3 graphiques</h3>
+
+                <h4>1️⃣ Flux dépenses / Recettes</h4>
+                <p><strong>Graphique en barres</strong>, années 2026–2033. Deux séries :</p>
+                <ul>
+                    <li><strong>Dépenses</strong> (barres bleu foncé) — Total dépenses chaque année</li>
+                    <li><strong>Recettes</strong> (barres vert clair) — Subventions CoR + FCTVA</li>
+                </ul>
+                <p>Permet de visualiser les années "déficitaires" (dépenses > recettes) et les besoins d'emprunt.</p>
+
+                <h4>2️⃣ Composition CoR</h4>
+                <p><strong>Graphique en donut (camembert)</strong> du total assiette :</p>
+                <ul>
+                    <li><span class="badge badge-green">CoR 1</span> — % assiette CoR 1 (exemple: 60%)</li>
+                    <li><span class="badge badge-blue">CoR 2</span> — % assiette CoR 2 (exemple: 25%)</li>
+                    <li><span class="badge badge-gray">Hors-CoR</span> — % hors contrat (exemple: 15%)</li>
+                </ul>
+                <p>Permet de voir l'équilibre entre contrats.</p>
+
+                <h4>3️⃣ Solde cumulé</h4>
+                <p><strong>Graphique en courbe</strong> — Évolution trésorerie nette cumulée 2026–2033.</p>
+                <ul>
+                    <li>Positif = réserve de trésorerie</li>
+                    <li>Négatif = besoin financement (emprunt)</li>
+                </ul>
+
+                <h3>Années 2032–2033</h3>
+                <p>Les barres/points 2032–2033 sont affichés en <strong>transparence</strong> (rappel : données estimées, année électorale).</p>
+
+                <h3>Interactivité</h3>
+                <ul>
+                    <li><strong>Hover</strong> (souris) — Affiche valeur exacte en tooltip</li>
+                    <li><strong>Click légende</strong> — Afficher/masquer une série (ex: masquer CoR 2 pour focus CoR 1)</li>
+                </ul>
+
+                <div class="info-box">
+                    <strong>💡 Cas d'usage :</strong> "Présenter aux habitants l'équilibre budgétaire 2026–2033"<br>
+                    → Copier/screenshotter graphiques → Intégrer en présentation PowerPoint ou affiche
+                </div>
+            </section>
+
+            <!-- Onglet Élus -->
+            <section id="onglet-elus">
+                <h2>👥 Onglet Élus</h2>
+
+                <p>Collaboration multi-utilisateurs. Chaque élu a sa propre version (sur serveur OVH), avec synchronisation et duplication.</p>
+
+                <h3>Activation "Ma version"</h3>
+                <p>Première visite :</p>
+                <ol>
+                    <li>Onglet "⚙ Paramètres" → Champ "Nom utilisateur"</li>
+                    <li>Entrer votre nom (ex: "Camille Martin")</li>
+                    <li>Valider → Un fichier serveur <code>state_camille_martin.json</code> est créé</li>
+                </ol>
+                <p>À chaque visite suivante, votre version personnelle est rechargée depuis le serveur.</p>
+
+                <h3>Liste collaborative</h3>
+                <p>L'onglet "👥 Élus" affiche tous les élus avec versions actives :</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nom</th>
+                            <th>Dernière modification</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Camille Martin (Adjoint)</td>
+                            <td>08 mai 2026, 14h30</td>
+                            <td>Voir | Dupliquer</td>
+                        </tr>
+                        <tr>
+                            <td>Marie Durand (Trésorier)</td>
+                            <td>08 mai 2026, 09h15</td>
+                            <td>Voir | Dupliquer</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>Duplication</h3>
+                <p>Bouton "Dupliquer" pour copier la version d'un collègue. Utile si :</p>
+                <ul>
+                    <li>Le trésorier a fait des modifications, vous voulez partir de sa version</li>
+                    <li>Un collègue a créé un scénario avancé que vous voulez affiner</li>
+                </ul>
+                <p>La copie est indépendante — vos modifications n'affectent pas l'original.</p>
+
+                <h3>Sauvegarde et synchronisation</h3>
+                <ul>
+                    <li><strong>Auto-save</strong> — Chaque modification est sauvegardée au serveur (toutes les 5 secondes)</li>
+                    <li><strong>Bouton 💾 Sauvegarder</strong> — Force une sauvegarde manuelle</li>
+                    <li><strong>Pas de merge automatique</strong> — Si deux élus modifient en même temps, dernière sauvegarde gagne (conseil: coordonner via mail/Slack)</li>
+                </ul>
+
+                <h3>Sécurité</h3>
+                <ul>
+                    <li>Données stockées sur serveur OVH (PHP 8.3)</li>
+                    <li>Token secret en header HTTP (non visible, protégé)</li>
+                    <li>Fichier `.htaccess` — pas d'accès HTTP direct aux JSON</li>
+                </ul>
+
+                <div class="info-box">
+                    <strong>💡 Cas d'usage :</strong> "Je suis adjoint, mon collègue trésorier a modifié le plan"<br>
+                    → Onglet Élus → Dupliquer version trésorier → Continuer modifications dans ma version
+                </div>
+            </section>
+
+            <!-- Glossaire -->
+            <section id="glossaire">
+                <h2>📚 Glossaire Contrat Rural</h2>
+
+                <p>Termes et concepts clés pour comprendre les Contrats Ruraux Courson-Monteloup.</p>
+
+                <div class="glossary-term">
+                    <div class="term-name">Assiette</div>
+                    <div class="term-def">Coût HT total éligible à la subvention. Pour Courson CoR 1, assiette estimée ~400 000€ (somme items CoR 1).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Cahier des charges</div>
+                    <div class="term-def">Document officiel du Contrat Rural, signé par État/Région/Département, définissant projets éligibles, calendrier, contrôles, et sanctions si non-respect.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Catégorie de projet</div>
+                    <div class="term-def">Type d'infrastructure éligible (Scolaire, Voirie, Eau/Assainissement, Énergie, etc.). Filtre utilisé dans l'onglet Items.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Clôture CoR</div>
+                    <div class="term-def">Fin administrative du programme (généralement 1 an après fin travaux). Obligatoire pour justifier dépenses et recevoir dernières tranches subvention.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Contrat Rural (CoR)</div>
+                    <div class="term-def">Accord pluriannuel État/Région/Département pour financer projets locaux. Courson en signe 1 principal (CoR 1, 2026–2031) + potentiellement 1 second (CoR 2, 2030–2033).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Durée CoR</div>
+                    <div class="term-def">Période signature à clôture (obligatoire dans 5 ans). Courson CoR 1 : 2026–2031 (5 ans programme) + 2032 (clôture).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Éligibilité</div>
+                    <div class="term-def">Critères pour qu'un item entre dans assiette CoR. Exemple: voirie communale = oui, voirie départementale = non.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">FCTVA</div>
+                    <div class="term-def">Fonds de Compensation TVA. Remboursement État si collectivité non-assujettie TVA (ainsi ne peut récupérer TVA sur dépenses). ~5–6% dépenses HT.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Fenêtre contrat</div>
+                    <div class="term-def">Plage d'années où dépenses sont comptabilisées dans le CoR. CoR 1 Courson: 2026–2031 (items 2032 = hors fenêtre).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Maître d'ouvrage (MOA)</div>
+                    <div class="term-def">Collectivité responsable projet et budget (Courson = MOA). Responsable légal respect contrat.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Maître d'œuvre (MOE)</div>
+                    <div class="term-def">Prestataire (architecte, BET, etc.) chargé conception/direction projet. Coût MOE inclus assiette, limité 15% HT travaux.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">MOE/AMO</div>
+                    <div class="term-def">Maîtrise d'œuvre + Assistance à MOA (études, suivi). Inclus assiette CoR, plafonné 15% du HT travaux correspondants.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Montant arrêté</div>
+                    <div class="term-def">Engagement budgétaire voté en conseil municipal. Une fois arrêté, budgétaire "gelé" jusqu'à réalisation ou annulation.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Moyen de financement</div>
+                    <div class="term-def">Source financement item : subvention CoR, FCTVA, emprunt, budget municipal propre, dotation État, etc.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Mou budgétaire</div>
+                    <div class="term-def">Espace entre assiette totale et plafond CoR. Mou = Plafond − Assiette. Ex: Courson 500k€ − 400k€ = 100k€ "mou" = capacité d'accueil 100k€ nouveaux items avant dépassement.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Plafond CoR</div>
+                    <div class="term-def">Montant maximum HT subventionnable par Contrat Rural. Courson CoR 1 = 500 000€ HT. Dépassement non éligible aux subventions.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Reste CoR</div>
+                    <div class="term-def">Partie assiette non subventionnée (à financer par collectivité). Courson : 30% (complément aux 70% subvention).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Situation nette TVA</div>
+                    <div class="term-def">Bilan TVA collectée (recette) vs TVA payée (charge). Si négatif, FCTVA compense décalage trésorerie.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Subvention taux</div>
+                    <div class="term-def">Pourcentage du coût payé par partenaires (État/Région/Département). Courson CoR : 70% (40% Région IDF + 30% Essonne).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Subvention montant</div>
+                    <div class="term-def">Euros accordés. Courson CoR 1 : 70% × 400 000€ ≈ 280 000€ HT.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Taux de subvention</div>
+                    <div class="term-def">Coefficient % (70% Courson, variable selon régions/situations). Règlement CoR le définit.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Trésorerie</div>
+                    <div class="term-def">Flux cash (encaissements/décaissements). Crucial : subventions arrivent souvent APRÈS dépenses → besoin emprunt ou réserves.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">TVA intra-communautaire</div>
+                    <div class="term-def">TVA sur fournitures/services autre État UE. Déduit assiette CoR (collectivité-assujettie TVA peut la récupérer).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Année de programmation</div>
+                    <div class="term-def">Année budgétaire prévue pour projet. Peut différer année réelle exécution (slippage, retard).</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Année de dépense</div>
+                    <div class="term-def">Année facture/paiement effectif (celle-ci s'impute à fenêtre CoR). Différente année programmation si slippage.</div>
+                </div>
+
+                <div class="glossary-term">
+                    <div class="term-name">Zoom budgétaire</div>
+                    <div class="term-def">Ratio Dépenses/Subventions estimées (stratégique surtout 2032–2033, années incertaines et électorales).</div>
+                </div>
+            </section>
+
+            <!-- FAQ -->
+            <section id="faq">
+                <h2>❓ Questions fréquentes</h2>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Quand doit-on utiliser CoR 1 vs CoR 2 ?</div>
+                    <div class="faq-answer">
+                        <strong>CoR 1 (2026–2031)</strong> pour projets de court/moyen terme. <strong>CoR 2 (2030–2033+)</strong> si nouveaux projets identifiés après 2031 ou nécessité durée 6+ ans. CoR 2 peut se chevaucher CoR 1 (2030–2031 : double couverture possible). Important : CoR 2 doit être signé après <strong>solde substantiel</strong> CoR 1.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Que faire si un item dépasse la fenêtre CoR ?</div>
+                    <div class="faq-answer">
+                        L'outil affiche un badge ⚠️ orange. Le montant ne compte PAS dans assiette CoR, reste budget municipal seul. Options : (1) Repositionner année dépense dans fenêtre CoR, ou (2) Créer CoR 2 si projet s'étire au-delà 2031.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Pourquoi la subvention augmente quand j'ajoute un item ?</div>
+                    <div class="faq-answer">
+                        Subvention = Assiette × Taux (70%). Chaque nouvel item augmente assiette. <strong>Tant qu'assiette < plafond 500k€, la subvention croit de 70% du coût item.</strong> Une fois plafond atteint, items supplémentaires n'ajoutent aucune subvention (vous en financez 100%).
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Comment valider le plan avec le conseil municipal ?</div>
+                    <div class="faq-answer">
+                        (1) Exporter onglet "Plan de financement" (tableau 2026–2033) + "Graphiques" (Chart.js), (2) Imprimer ou intégrer en présentation PowerPoint, (3) Présenter commission/conseil municipal, (4) Vote en séance (délibération budgétaire).
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Puis-je modifier les paramètres globaux (taux TVA, FCTVA, dette initiale) ?</div>
+                    <div class="faq-answer">
+                        Oui, onglet "⚙ Paramètres". ⚠️ <strong>Attention</strong> — TVA/FCTVA impactent TOUS les items. À synchroniser avec trésorier avant modification.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Comment fonctionne la synchronisation multi-élus ?</div>
+                    <div class="faq-answer">
+                        Chacun a sa "version" perso (fichier serveur OVH <code>state_{nom}.json</code>). Bouton "Dupliquer" copie version collègue. <strong>Pas de conflit / pas de merge auto.</strong> Si deux élus modifient simultanément, dernière sauvegarde gagne. Conseil : coordonner via mail/Slack avant grosses modifications.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Où sont stockées les données ?</div>
+                    <div class="faq-answer">
+                        (1) <strong>localStorage</strong> (navigateur local) pour cache rapide, (2) <strong>Serveur OVH</strong> (API PHP 8.3) pour synchronisation/partage. Pas d'export automatique vers site mairie. Utiliser bouton 💾 Exporter pour sauvegarde JSON manuelle.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Puis-je imprimer / exporter en PDF ?</div>
+                    <div class="faq-answer">
+                        <strong>Imprimer en PDF :</strong> Ctrl+P (Windows) ou Cmd+P (Mac) → Imprimer → enregistrer PDF. Onglet "Plan de financement" ou "Graphiques" imprimable correctement. <strong>Pas de PDF natif</strong> dans l'outil. Pour screenshots graphiques, utiliser outil capture navigateur.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Et si je veux revenir en arrière (annuler) ?</div>
+                    <div class="faq-answer">
+                        localStorage garde historique 30 jours (selon navigateur). Sinon, importer ancien JSON (bouton 📂 Charger). Pas de undo natif dans l'outil. Conseil : exporter régulièrement avant gros changements.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">Q: Comment contacter le support si je rencontre un bug ?</div>
+                    <div class="faq-answer">
+                        Contactez l'adjoint au maire ou responsable informatique municipal. Joindre : (1) capture d'écran du problème, (2) étapes pour reproduire, (3) navigateur/OS utilisé. Support sera coordonné localement.
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer>
+        <p><strong>Guide d'utilisation — Outil Contrats Ruraux | Courson-Monteloup</strong></p>
+        <p>Mise à jour : mai 2026 | Version 2.0 (multi-contrats)</p>
+        <p>Pour accéder à l'outil : <a href="contrat_rural.html">Cliquer ici</a></p>
+    </footer>
+
+    <script>
+        // Active nav link on scroll
+        function setActive(element) {
+            document.querySelectorAll('nav.sidebar a').forEach(link => {
+                link.classList.remove('active');
+            });
+            element.classList.add('active');
+        }
+
+        // Update active on scroll
+        window.addEventListener('scroll', function() {
+            let current = '';
+            document.querySelectorAll('section').forEach(section => {
+                const sectionTop = section.offsetTop;
+                if (pageYOffset >= sectionTop - 100) {
+                    current = section.getAttribute('id');
+                }
+            });
+            document.querySelectorAll('nav.sidebar a').forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href').slice(1) === current) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
