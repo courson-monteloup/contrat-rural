@@ -232,6 +232,15 @@
     .engagement-row input[type="checkbox"] { margin-top: 2px; flex-shrink: 0; width: 15px; height: 15px; cursor: pointer; }
     .engagement-date { padding: 3px 7px; border: 1px solid #dde1e7; border-radius: 4px; font-size: 0.76rem; }
     .generation-btns { display: flex; gap: 12px; flex-wrap: wrap; padding: 6px 0; }
+    .fichiers-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; min-height: 36px; align-items: flex-start; }
+    .fichier-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #f8fafc; border: 1px solid #dde1e7; border-radius: 8px; padding: 6px; width: 88px; }
+    .fichier-thumb { width: 76px; height: 58px; object-fit: cover; border-radius: 4px; display: block; }
+    .fichier-icon { font-size: 2rem; line-height: 1.2; display: block; text-align: center; }
+    .fichier-name { font-size: .67rem; color: #555; text-align: center; word-break: break-all; width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fichier-del { position: absolute; top: 3px; right: 3px; background: #dc2626; color: #fff; border: none; border-radius: 50%; width: 17px; height: 17px; font-size: .6rem; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+    .fichier-del:hover { background: #b91c1c; }
+    .fichier-list-empty { color: #aaa; font-size: .82rem; font-style: italic; padding: 4px 0; }
+    .upload-label { cursor: pointer; }
     .dossier-score { font-size: 1.5rem; font-weight: 700; }
     .dossier-score-ok { color: #2e7d32; }
     .dossier-score-warn { color: #e65100; }
@@ -656,8 +665,13 @@
         </div>
         <div class="form-row full">
           <div class="form-group">
-            <label>Photos et plans disponibles <small style="color:#888;font-weight:400">(une référence par ligne — ex : "photo_facade.jpg", "plan_masse_v2.pdf")</small></label>
-            <textarea id="f-pieces-jointes" rows="3" placeholder="photo_etat_existant.jpg&#10;plan_masse.pdf&#10;devis_lot1_maçonnerie.pdf"></textarea>
+            <label>Photos et documents <small style="color:#888;font-weight:400">(photos du site, devis, plans — JPG, PNG, PDF · max 10 Mo)</small></label>
+            <div id="f-fichiers-list" class="fichiers-list"></div>
+            <label class="btn btn-outline btn-sm upload-label" style="margin-top:8px;display:inline-block">
+              📎 Ajouter des fichiers
+              <input type="file" id="f-upload-input" multiple accept="image/*,.pdf" style="display:none" onchange="uploadItemFiles(this)">
+            </label>
+            <span id="f-upload-progress" style="display:none;font-size:.8rem;color:#666;margin-left:10px"></span>
           </div>
         </div>
       </div>
@@ -1560,7 +1574,7 @@ function openItemModal(id){
   document.getElementById("f-objectifs").value=it?.objectifs_besoins||"";
   document.getElementById("f-insertion").value=it?.insertion_paysage_urbanisme||"";
   document.getElementById("f-niveau-etudes").value=it?.niveau_etudes||"";
-  document.getElementById("f-pieces-jointes").value=(it?.pieces_jointes||[]).join("\n");
+  renderPiecesJointes(it?.pieces_jointes||[]);
   const pe=it?.performance_energetique||{};
   document.getElementById("f-pe-niveau").value=pe.niveau_vise||"";
   document.getElementById("f-pe-isolation").value=pe.isolation||"";
@@ -1676,7 +1690,7 @@ function saveItem(){
     objectifs_besoins:document.getElementById("f-objectifs").value.trim(),
     insertion_paysage_urbanisme:document.getElementById("f-insertion").value.trim(),
     niveau_etudes:document.getElementById("f-niveau-etudes").value,
-    pieces_jointes:document.getElementById("f-pieces-jointes").value.split("\n").map(s=>s.trim()).filter(Boolean),
+    pieces_jointes:getPiecesJointesFromUI(),
     performance_energetique:{
       niveau_vise:document.getElementById("f-pe-niveau").value.trim(),
       isolation:document.getElementById("f-pe-isolation").value.trim(),
@@ -2131,6 +2145,62 @@ function calcChecklist(contratId){
     })(),
   ];
   return items;
+}
+
+/* ===== ZONE UPLOAD ===== */
+function renderPiecesJointes(files){
+  const div=document.getElementById('f-fichiers-list');
+  if(!div)return;
+  if(!files?.length){div.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';return;}
+  div.innerHTML=files.map(f=>{
+    const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f);
+    const url=`uploads/${encodeURIComponent(f)}`;
+    const label=f.replace(/^[^_]+_[a-f0-9]{8}_/,'');
+    return`<div class="fichier-item" data-name="${f}">
+      ${isImg
+        ?`<a href="${url}" target="_blank"><img src="${url}" class="fichier-thumb" alt="${label}" onerror="this.style.display='none'"></a>`
+        :`<a href="${url}" target="_blank" title="Ouvrir ${label}"><span class="fichier-icon">📄</span></a>`}
+      <span class="fichier-name" title="${label}">${label}</span>
+      <button type="button" class="fichier-del" onclick="deleteFichier('${f}',this.closest('.fichier-item'))" title="Supprimer">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function getPiecesJointesFromUI(){
+  const div=document.getElementById('f-fichiers-list');
+  if(!div)return[];
+  return Array.from(div.querySelectorAll('.fichier-item[data-name]')).map(el=>el.dataset.name);
+}
+
+async function uploadItemFiles(input){
+  if(!input.files.length)return;
+  const progress=document.getElementById('f-upload-progress');
+  const itemId=document.getElementById('edit-item-id').value||'tmp';
+  const fd=new FormData();
+  fd.append('item_id',itemId);
+  Array.from(input.files).forEach(f=>fd.append('files[]',f));
+  progress.style.display='inline';
+  progress.textContent='Envoi en cours…';
+  try{
+    const resp=await fetch('api/upload.php',{method:'POST',headers:{'X-Token':API_TOKEN},body:fd});
+    const data=await resp.json();
+    renderPiecesJointes([...getPiecesJointesFromUI(),...(data.uploaded||[])]);
+    progress.textContent=`✓ ${data.uploaded?.length||0} fichier(s) envoyé(s)`;
+    setTimeout(()=>{progress.style.display='none';},2500);
+  }catch(e){
+    progress.textContent='⚠ Erreur réseau';
+    setTimeout(()=>{progress.style.display='none';},3000);
+  }
+  input.value='';
+}
+
+async function deleteFichier(name,el){
+  el.style.opacity='0.4';
+  try{
+    await fetch('api/delete_file.php',{method:'POST',headers:{'X-Token':API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({name})});
+  }catch(e){}
+  el.remove();
+  if(!getPiecesJointesFromUI().length)document.getElementById('f-fichiers-list').innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
 }
 
 /* ===== ZONE PDF ===== */

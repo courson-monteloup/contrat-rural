@@ -1,0 +1,5 @@
+Options -Indexes
+# Interdit l'exécution de scripts PHP dans ce dossier
+<FilesMatch "\.php$">
+    Deny from all
+</FilesMatch>

@@ -1,0 +1,66 @@
+<?php
+define('SECRET_TOKEN', 'ANCIEN_TOKEN_RETIRE');
+define('UPLOAD_DIR',   __DIR__ . '/../uploads/');
+define('MAX_SIZE',     10 * 1024 * 1024); // 10 Mo
+
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+
+$origin = isset($_SERVER['HTTP_HOST'])
+  ? (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] : '';
+header('Access-Control-Allow-Origin: ' . $origin);
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: X-Token, Content-Type');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+
+$token = $_SERVER['HTTP_X_TOKEN'] ?? '';
+if (!hash_equals(SECRET_TOKEN, $token)) {
+    http_response_code(401); echo json_encode(['error' => 'Unauthorized']); exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405); echo json_encode(['error' => 'Method not allowed']); exit;
+}
+
+$itemId = preg_replace('/[^a-z0-9_-]/i', '', $_POST['item_id'] ?? 'item');
+if (!$itemId) $itemId = 'item';
+
+if (!is_dir(UPLOAD_DIR)) mkdir(UPLOAD_DIR, 0755, true);
+
+$allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
+$uploaded = [];
+
+if (!isset($_FILES['files'])) {
+    echo json_encode(['uploaded' => []]); exit;
+}
+
+$names  = (array)($_FILES['files']['name']);
+$tmps   = (array)($_FILES['files']['tmp_name']);
+$sizes  = (array)($_FILES['files']['size']);
+$errors = (array)($_FILES['files']['error']);
+
+foreach ($names as $i => $origName) {
+    if ($errors[$i] !== UPLOAD_ERR_OK) continue;
+    if ($sizes[$i] > MAX_SIZE) continue;
+
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    if (!in_array($ext, $allowed)) continue;
+
+    // Vérification MIME réelle
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime  = finfo_file($finfo, $tmps[$i]);
+    finfo_close($finfo);
+    $validMimes = [
+        'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'
+    ];
+    if (!in_array($mime, $validMimes)) continue;
+
+    $safeName = $itemId . '_' . substr(md5(uniqid('', true)), 0, 8) . '_'
+              . preg_replace('/[^a-z0-9._-]/i', '_', basename($origName));
+
+    if (move_uploaded_file($tmps[$i], UPLOAD_DIR . $safeName)) {
+        $uploaded[] = $safeName;
+    }
+}
+
+echo json_encode(['uploaded' => $uploaded]);
