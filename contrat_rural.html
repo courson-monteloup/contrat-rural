@@ -925,6 +925,8 @@ let charts={};
 const fmt = n => typeof n==='number' ? n.toLocaleString("fr-FR",{maximumFractionDigits:0})+" €" : "—";
 const fmtN = n => typeof n==='number' ? n.toLocaleString("fr-FR",{maximumFractionDigits:0}) : "0";
 const uid = () => 'i'+Math.random().toString(36).slice(2,8);
+const slugify = s => s.replace(/\s+/g,"_").toLowerCase();
+function triggerDownload(url,filename){const a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
 let itemSort={col:null,dir:1};
 function sortCol(col){if(itemSort.col===col)itemSort.dir*=-1;else{itemSort.col=col;itemSort.dir=1;}renderItemsTab();}
 
@@ -1076,6 +1078,7 @@ function manualSave(){
 
 /* ---- Helpers contrats ---- */
 function getContrat(id){return state.contrats.find(c=>c.id===id)||null;}
+function getActiveDossierContratId(){return getActiveDossierContratId();}
 
 function itemHorsFenetre(item){
   if(!item.contrat_id)return false;
@@ -1608,8 +1611,8 @@ function openItemModal(id){
   document.getElementById("f-objectifs").value=it?.objectifs_besoins||"";
   document.getElementById("f-insertion").value=it?.insertion_paysage_urbanisme||"";
   document.getElementById("f-niveau-etudes").value=it?.niveau_etudes||"";
-  renderPhotos(it?.photos||[]);
-  renderDevis(it?.devis||[]);
+  renderAttachedFiles(it?.photos||[],'f-photos-list');
+  renderAttachedFiles(it?.devis||[],'f-devis-list');
   const pe=it?.performance_energetique||{};
   document.getElementById("f-pe-niveau").value=pe.niveau_vise||"";
   document.getElementById("f-pe-isolation").value=pe.isolation||"";
@@ -1727,7 +1730,6 @@ function saveItem(){
     niveau_etudes:document.getElementById("f-niveau-etudes").value,
     photos:getPhotosFromUI(),
     devis:getDevisFromUI(),
-    pieces_jointes:[...getPhotosFromUI(),...getDevisFromUI()],
     performance_energetique:{
       niveau_vise:document.getElementById("f-pe-niveau").value.trim(),
       isolation:document.getElementById("f-pe-isolation").value.trim(),
@@ -1858,7 +1860,7 @@ async function renderElusTab(){
   const moi=state.ui.userName||'';
   if(!moi){
     el.innerHTML=`<div style="padding:16px;background:#fff3cd;border-radius:8px;border:1px solid #ffc107">
-      ⚠️ Définissez votre nom dans <button class="btn btn-outline btn-sm" onclick="openParams()">⚙ Paramètres</button> pour activer votre version personnelle.
+      ⚠️ Définissez votre nom dans <button class="btn btn-outline btn-sm" onclick="openParamsModal()">⚙ Paramètres</button> pour activer votre version personnelle.
     </div>`;
     return;
   }
@@ -1909,10 +1911,7 @@ async function dupliquerFichier(fromUser){
 /* ---- Export / Import ---- */
 function exportJSON(){
   const data={...state,lastModified:new Date().toISOString().slice(0,10)};
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
-  a.download=`contrat_rural_${data.lastModified}.json`;
-  a.click();URL.revokeObjectURL(a.href);
+  triggerDownload(URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})),`contrat_rural_${data.lastModified}.json`);
 }
 function importJSON(ev){
   const file=ev.target.files[0];if(!file)return;
@@ -1941,10 +1940,8 @@ function renderCommuneTab(){
   set("com-maire-email",c.maire?.courriel);set("com-maire-tel",c.maire?.telephone);
   set("com-addr-voie",c.adresse_mairie?.voie);set("com-addr-cp",c.adresse_mairie?.cp);
   set("com-presentation",c.presentation_generale);set("com-contexte",c.contexte_territorial);
-  set("com-enjeux",c.enjeux_strategiques);
   set("com-urba-type",c.documents_urbanisme?.type);set("com-urba-date",c.documents_urbanisme?.date_approbation);
   setChk("com-urba-revision",c.documents_urbanisme?.en_revision);
-  set("com-delib-date",c.date_deliberation_cor);set("com-delib-num",c.numero_deliberation_cor);
   updateCommuneCompletude();
 }
 
@@ -1960,7 +1957,8 @@ function calcCommuneCompletude(){
   const c=state.commune;
   const requis=[
     c.nom,c.code_postal,c.epci,c.population>0,
-    c.maire?.nom,c.presentation_generale,c.date_deliberation_cor
+    c.maire?.nom,c.presentation_generale,
+    state.contrats.some(ct=>ct.date_deliberation_cor)
   ];
   const remplis=requis.filter(Boolean).length;
   return Math.round(remplis/requis.length*100);
@@ -2121,7 +2119,7 @@ function renderDossierTab(){
 }
 
 function calcChecklist(contratId){
-  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
+  contratId=contratId||getActiveDossierContratId();
   const c=state.commune;
   const eng=state.parametres.engagements||{};
   const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
@@ -2129,9 +2127,10 @@ function calcChecklist(contratId){
 
   const items=[
     (()=>{
-      const ok=!!(c.date_deliberation_cor);
+      const contratActif=state.contrats.find(ct=>ct.id===contratId)||state.contrats[0];
+      const ok=!!(contratActif?.date_deliberation_cor);
       const manq=ok?[]:["Date de délibération manquante","Numéro de délibération manquant"];
-      return check(ok,false,manq,"Délibération CoR du Conseil Municipal","Onglet Commune","switchTab('commune',document.querySelector('[onclick*=commune]'))");
+      return check(ok,false,manq,"Délibération CoR du Conseil Municipal","Onglet Contrats","switchTab('contrats',document.querySelector('[onclick*=contrats]'))");
     })(),
     (()=>{
       const ok=!!(c.presentation_generale?.trim()&&c.population>0&&c.maire?.nom);
@@ -2216,32 +2215,6 @@ function renderAttachedFiles(files, containerId){
   }).join('');
 }
 
-function renderPhotos(files){
-  renderAttachedFiles(files, 'f-photos-list');
-}
-
-function renderDevis(files){
-  renderAttachedFiles(files, 'f-devis-list');
-}
-
-function renderPiecesJointes(files){
-  const div=document.getElementById('f-fichiers-list');
-  if(!div)return;
-  if(!files?.length){div.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';return;}
-  div.innerHTML=files.map(f=>{
-    const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f);
-    const url=`uploads/${encodeURIComponent(f)}`;
-    const label=f.replace(/^[^_]+_[a-f0-9]{8}_/,'');
-    return`<div class="fichier-item" data-name="${f}">
-      ${isImg
-        ?`<a href="${url}" target="_blank"><img src="${url}" class="fichier-thumb" alt="${label}" onerror="this.style.display='none'"></a>`
-        :`<a href="${url}" target="_blank" title="Ouvrir ${label}"><span class="fichier-icon">📄</span></a>`}
-      <span class="fichier-name" title="${label}">${label}</span>
-      <button type="button" class="fichier-del" onclick="deleteFichier('${f}',this.closest('.fichier-item'))" title="Supprimer">✕</button>
-    </div>`;
-  }).join('');
-}
-
 function getPhotosFromUI(){
   const div=document.getElementById('f-photos-list');
   if(!div)return[];
@@ -2250,12 +2223,6 @@ function getPhotosFromUI(){
 
 function getDevisFromUI(){
   const div=document.getElementById('f-devis-list');
-  if(!div)return[];
-  return Array.from(div.querySelectorAll('.fichier-item[data-name]')).map(el=>el.dataset.name);
-}
-
-function getPiecesJointesFromUI(){
-  const div=document.getElementById('f-fichiers-list');
   if(!div)return[];
   return Array.from(div.querySelectorAll('.fichier-item[data-name]')).map(el=>el.dataset.name);
 }
@@ -2294,7 +2261,10 @@ async function deleteFichier(name,el){
     await fetch('api/delete_file.php',{method:'POST',headers:{'X-Token':API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({name})});
   }catch(e){}
   el.remove();
-  if(!getPiecesJointesFromUI().length)document.getElementById('f-fichiers-list').innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
+  const photosList=document.getElementById('f-photos-list');
+  if(photosList&&!photosList.querySelectorAll('.fichier-item[data-name]').length)photosList.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
+  const devisList=document.getElementById('f-devis-list');
+  if(devisList&&!devisList.querySelectorAll('.fichier-item[data-name]').length)devisList.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
 }
 
 /* ===== ZONE PDF ===== */
@@ -2326,7 +2296,7 @@ function pdfHelpers(doc){
 }
 
 function buildDossierPDF(contratId){
-  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
+  contratId=contratId||getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
@@ -2344,7 +2314,7 @@ function buildDossierPDF(contratId){
   doc.text(`Commune de ${c.nom}`,pageW/2,y,{align:"center"});y+=8;
   doc.setFontSize(11);doc.text(`${c.departement} — ${c.region}`,pageW/2,y,{align:"center"});y+=15;
   doc.setFontSize(10);doc.setTextColor(100,100,100);
-  if(c.date_deliberation_cor)doc.text(`Délibération n° ${c.numero_deliberation_cor||"—"} du ${c.date_deliberation_cor}`,pageW/2,y,{align:"center"}),y+=6;
+  if(contrat?.date_deliberation_cor)doc.text(`Délibération n° ${contrat.numero_deliberation_cor||"—"} du ${contrat.date_deliberation_cor}`,pageW/2,y,{align:"center"}),y+=6;
   doc.text(`Généré le ${today}`,pageW/2,y,{align:"center"});
 
   // Section 1 : Commune
@@ -2361,7 +2331,7 @@ function buildDossierPDF(contratId){
   sp();
   if(c.presentation_generale){h2("Présentation générale");p(c.presentation_generale);}
   if(c.contexte_territorial){sp(3);h2("Contexte territorial");p(c.contexte_territorial);}
-  if(c.enjeux_strategiques){sp(3);h2("Enjeux stratégiques");p(c.enjeux_strategiques);}
+  if(contrat?.enjeux_strategiques){sp(3);h2("Enjeux stratégiques");p(contrat.enjeux_strategiques);}
   if(c.documents_urbanisme?.type){sp(3);h2("Document d'urbanisme");kv("Type",c.documents_urbanisme.type);if(c.documents_urbanisme.date_approbation)kv("Approuvé le",c.documents_urbanisme.date_approbation);}
 
   // Section 2 : Engagements
@@ -2425,7 +2395,7 @@ function buildDossierPDF(contratId){
 }
 
 function buildCourrierCCPL(contratId){
-  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
+  contratId=contratId||getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
@@ -2463,7 +2433,7 @@ function buildCourrierCCPL(contratId){
 }
 
 function buildCourrierDDFiP(contratId){
-  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
+  contratId=contratId||getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
@@ -2502,21 +2472,21 @@ function buildCourrierDDFiP(contratId){
 function genererDossierPDF(){
   const {jsPDF}=window.jspdf;
   if(!jsPDF){alert("jsPDF non disponible. Vérifiez votre connexion internet.");return;}
-  const cid=state.ui.dossierContratId||state.contrats[0]?.id;
+  const cid=getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===cid);
   const c=state.commune;
-  const nom=c.nom.replace(/\s+/g,"_");
-  const corSlug=(contrat?.nom||"cor").replace(/\s+/g,"_").toLowerCase();
+  const nom=slugify(c.nom);
+  const corSlug=slugify(contrat?.nom||"cor");
   buildDossierPDF(cid).save(`dossier_${corSlug}_${nom}_${new Date().toISOString().slice(0,10)}.pdf`);
 }
 
 function genererCourriers(){
   const {jsPDF}=window.jspdf;
   if(!jsPDF){alert("jsPDF non disponible.");return;}
-  const cid=state.ui.dossierContratId||state.contrats[0]?.id;
+  const cid=getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===cid);
-  const c=state.commune;const nom=c.nom.replace(/\s+/g,"_");const d=new Date().toISOString().slice(0,10);
-  const corSlug=(contrat?.nom||"cor").replace(/\s+/g,"_").toLowerCase();
+  const c=state.commune;const nom=slugify(c.nom);const d=new Date().toISOString().slice(0,10);
+  const corSlug=slugify(contrat?.nom||"cor");
   buildCourrierCCPL(cid).save(`courrier_CCPL_${corSlug}_${nom}_${d}.pdf`);
   setTimeout(()=>buildCourrierDDFiP(cid).save(`courrier_DDFiP_${corSlug}_${nom}_${d}.pdf`),600);
 }
@@ -2524,11 +2494,11 @@ function genererCourriers(){
 async function exporterZIP(){
   const {jsPDF}=window.jspdf;
   if(!jsPDF||!window.JSZip){alert("jsPDF ou JSZip non disponible. Vérifiez votre connexion.");return;}
-  const cid=state.ui.dossierContratId||state.contrats[0]?.id;
+  const cid=getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===cid);
   const zip=new JSZip();
-  const c=state.commune;const nom=c.nom.replace(/\s+/g,"_");const d=new Date().toISOString().slice(0,10);
-  const corSlug=(contrat?.nom||"cor").replace(/\s+/g,"_").toLowerCase();
+  const c=state.commune;const nom=slugify(c.nom);const d=new Date().toISOString().slice(0,10);
+  const corSlug=slugify(contrat?.nom||"cor");
   zip.file(`dossier_${corSlug}_${nom}_${d}.pdf`,buildDossierPDF(cid).output("arraybuffer"));
   zip.file(`courrier_CCPL_${corSlug}_${nom}_${d}.pdf`,buildCourrierCCPL(cid).output("arraybuffer"));
   zip.file(`courrier_DDFiP_${corSlug}_${nom}_${d}.pdf`,buildCourrierDDFiP(cid).output("arraybuffer"));
@@ -2553,8 +2523,7 @@ async function exporterZIP(){
   ].join("\n");
   zip.file("README.txt",readme);
   const blob=await zip.generateAsync({type:"blob"});
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);a.download=`dossier_${corSlug}_${nom}_${d}.zip`;a.click();URL.revokeObjectURL(a.href);
+  triggerDownload(URL.createObjectURL(blob),`dossier_${corSlug}_${nom}_${d}.zip`);
 }
 
 /* ---- Init ---- */
