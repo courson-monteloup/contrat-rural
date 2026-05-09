@@ -25,9 +25,25 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $itemId = preg_replace('/[^a-z0-9_-]/i', '', $_POST['item_id'] ?? 'item');
 if (!$itemId) $itemId = 'item';
 
+$fileType = $_POST['file_type'] ?? 'photos';
+if (!in_array($fileType, ['photos', 'devis'])) $fileType = 'photos';
+
 if (!is_dir(UPLOAD_DIR)) mkdir(UPLOAD_DIR, 0755, true);
 
-$allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'];
+// Allowed extensions per type
+$allowedByType = [
+    'photos' => ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+    'devis'  => ['pdf', 'jpg', 'jpeg', 'png']
+];
+$allowed = $allowedByType[$fileType] ?? $allowedByType['photos'];
+
+// Valid MIME types per type
+$validMimesByType = [
+    'photos' => ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+    'devis'  => ['application/pdf', 'image/jpeg', 'image/png']
+];
+$validMimes = $validMimesByType[$fileType] ?? $validMimesByType['photos'];
+
 $uploaded = [];
 
 if (!isset($_FILES['files'])) {
@@ -50,12 +66,9 @@ foreach ($names as $i => $origName) {
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
     $mime  = finfo_file($finfo, $tmps[$i]);
     finfo_close($finfo);
-    $validMimes = [
-        'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'
-    ];
     if (!in_array($mime, $validMimes)) continue;
 
-    $safeName = $itemId . '_' . substr(md5(uniqid('', true)), 0, 8) . '_'
+    $safeName = $itemId . '_' . $fileType . '_' . substr(md5(uniqid('', true)), 0, 8) . '_'
               . preg_replace('/[^a-z0-9._-]/i', '_', basename($origName));
 
     if (move_uploaded_file($tmps[$i], UPLOAD_DIR . $safeName)) {
