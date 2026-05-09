@@ -519,7 +519,7 @@
       <button class="modal-close" onclick="closeModal('modal-params')">✕</button>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Taux TVA travaux (%) — base FCTVA</label><input type="number" id="p-taux-fctva" value="10" step="0.1" /></div>
+      <div class="form-group"><label>Taux TVA défaut (%) <small style="color:#888;font-weight:400">pour les nouveaux items</small></label><input type="number" id="p-taux-tva-defaut" value="10" step="0.5" /></div>
       <div class="form-group"><label>Trésorerie initiale 2026 (€)</label><input type="number" id="p-tresorerie" value="0" step="1000" /></div>
     </div>
     <div class="form-divider"></div>
@@ -575,9 +575,13 @@
       <div class="item-section-body">
         <div class="form-row">
           <div class="form-group"><label>Coût total HT (€)<span class="required-star">*</span></label><input type="number" id="f-cout" min="0" step="500" oninput="updateSubvPreview()" /></div>
+          <div class="form-group"><label>Taux TVA (%)</label><input type="number" id="f-taux-tva" min="0" max="100" step="0.5" placeholder="ex : 10" /></div>
+        </div>
+        <div class="form-row">
           <div class="form-group"><label>Année de la dépense</label>
             <select id="f-annee-dep" data-years onchange="onAnneDepChange()"></select>
           </div>
+          <div></div>
         </div>
         <div class="form-row full">
           <div class="form-group">
@@ -930,7 +934,8 @@ const DEFAULT_ITEM_FIELDS = {
   contexte_abf:false, zone_protegee:"",
   photos:[], devis:[], pieces_jointes:[],
   date_premier_contrat_prestataire:"", travaux_demarres:false,
-  sans_emprise_physique:false
+  sans_emprise_physique:false,
+  taux_tva:null
 };
 
 const INIT_ITEMS = [
@@ -946,7 +951,7 @@ let state = {
   version:"3.0",
   commune:JSON.parse(JSON.stringify(DEFAULT_COMMUNE)),
   contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:""}],
-  parametres:{taux_fctva:0.16404,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0])),engagements:{}},
+  parametres:{taux_fctva:0.16404,taux_tva_defaut:0.10,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0])),engagements:{}},
   categories:[...INIT_CATEGORIES],
   items:JSON.parse(JSON.stringify(INIT_ITEMS)),
   emprunts:[{id:"ia9r4sk",nom:"Exemple de prêt",montant:100000,annee_souscription:2027,mois_souscription:1,duree_ans:10,taux:3,type:"annuites_constantes"}],
@@ -1049,6 +1054,7 @@ function migrateState(loaded){
   if(!loaded.parametres)loaded.parametres={};
   if(!loaded.parametres.dette_existante)loaded.parametres.dette_existante={};
   if(!loaded.parametres.engagements)loaded.parametres.engagements={};
+  if(!('taux_tva_defaut' in loaded.parametres))loaded.parametres.taux_tva_defaut=0.10;
   if(!loaded.virement_fonctionnement)loaded.virement_fonctionnement={};
   ANNEES.forEach(a=>{
     if(!(a in loaded.parametres.dette_existante))loaded.parametres.dette_existante[a]=0;
@@ -1156,9 +1162,10 @@ function subvItem(item){
   return item.cout_ht*teff*c.taux;
 }
 
+function itemTva(item){return item.taux_tva??state.parametres.taux_tva_defaut??0.10;}
 function fctvaItem(item){
   if(!item.fctva||item.cout_ht<=0)return 0;
-  return item.cout_ht*state.parametres.taux_fctva;
+  return item.cout_ht*itemTva(item);
 }
 
 /* ---- Emprunts ---- */
@@ -1201,12 +1208,12 @@ function calcPlan(){
   const p=state.parametres;
   const pl={};
   ANNEES.forEach(a=>{
-    pl[a]={travaux:0,tcat:{},remb:0,remp:{},dette:p.dette_existante[a]||0,subv:0,subv_par_contrat:{},fctva:0,emp_new:0,vir:state.virement_fonctionnement[a]||0};
+    pl[a]={travaux:0,travaux_ht:0,tcat:{},remb:0,remp:{},dette:p.dette_existante[a]||0,subv:0,subv_par_contrat:{},fctva:0,emp_new:0,vir:state.virement_fonctionnement[a]||0};
     state.contrats.forEach(c=>pl[a].subv_par_contrat[c.id]=0);
   });
   for(const item of state.items){
     const a=item.annee_depense;
-    if(ANNEES.includes(a)&&item.cout_ht>0){pl[a].travaux+=item.cout_ht;pl[a].tcat[item.categorie]=(pl[a].tcat[item.categorie]||0)+item.cout_ht;}
+    if(ANNEES.includes(a)&&item.cout_ht>0){const ttc=item.cout_ht*(1+itemTva(item));pl[a].travaux+=ttc;pl[a].travaux_ht+=item.cout_ht;pl[a].tcat[item.categorie]=(pl[a].tcat[item.categorie]||0)+ttc;}
   }
   for(const item of state.items){
     if(!item.contrat_id)continue;
@@ -1283,7 +1290,7 @@ function renderKPIs(){
     <div class="kpi-card blue"><div class="kpi-label">Total assiette CoR</div><div class="kpi-value">${fmt(Math.round(cor.total.assiette))}</div><div class="kpi-sub">tous contrats</div></div>
     <div class="kpi-card green"><div class="kpi-label">Total subventions</div><div class="kpi-value">${fmt(cor.total.subvention)}</div><div class="kpi-sub">Région 40% + Dépt 30%</div></div>
     <div class="kpi-card orange"><div class="kpi-label">Reste à charge</div><div class="kpi-value">${fmt(Math.round(cor.total.reste))}</div><div class="kpi-sub">total commune</div></div>
-    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">taux ${(state.parametres.taux_fctva*100).toFixed(3)}%</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">= TVA payée par item</div></div>
   </div>`;
   document.getElementById("kpi-bar").innerHTML=html;
 }
@@ -1314,7 +1321,7 @@ function renderItemsTab(){
   const statutOrd={'à valider':0,'en cours':1,'validé':2,'réalisé':3};
   const sortKey=(it)=>{switch(itemSort.col){
     case'cat':return it.categorie;case'item':return it.item;
-    case'cout':return it.cout_ht;case'annee_dep':return it.annee_depense||9999;
+    case'cout':return it.cout_ht;case'tva':return itemTva(it);case'annee_dep':return it.annee_depense||9999;
     case'cor':return it.contrat_id||'zzz';case'subv':return it.contrat_id?subvItem(it):0;
     case'annee_subv':return parseInt(it.annee_subvention_cor)||9999;
     case'fctva':return fctvaItem(it);
@@ -1323,7 +1330,7 @@ function renderItemsTab(){
   if(itemSort.col)items=[...items].sort((a,b)=>{const va=sortKey(a),vb=sortKey(b);return va<vb?-itemSort.dir:va>vb?itemSort.dir:0;});
 
   const th=(label,col,cls)=>{const sorted=itemSort.col===col;const icon=sorted?(itemSort.dir===1?'↑':'↓'):'↕';return`<th class="${cls||''}${col?' sortable-th'+(sorted?' sorted':''):''}" ${col?`onclick="sortCol('${col}')"`:''}>${label}${col?`<span class="sort-icon">${icon}</span>`:''}</th>`;};
-  document.getElementById("items-thead-tr").innerHTML=th('Catégorie','cat')+th('Item','item')+th('Coût HT','cout','amount')+th('Année','annee_dep')+th('Contrat','cor')+th('Subv. CoR','subv','amount')+th('Année subv.','annee_subv')+th('FCTVA','fctva','amount')+th('Statut','statut')+th('Dossier',null)+th('Actions',null);
+  document.getElementById("items-thead-tr").innerHTML=th('Catégorie','cat')+th('Item','item')+th('Coût HT','cout','amount')+th('TVA %','tva')+th('Année','annee_dep')+th('Contrat','cor')+th('Subv. CoR','subv','amount')+th('Année subv.','annee_subv')+th('FCTVA','fctva','amount')+th('Statut','statut')+th('Dossier',null)+th('Actions',null);
 
   const statLabel=s=>s==="à valider"?"⏳ à valider":s==="validé"?"✓ validé":s==="en cours"?"▶ en cours":"✅ réalisé";
   const statCls=s=>s==="validé"?"statut-valide":s==="en cours"?"statut-cours":s==="réalisé"?"statut-realise":"statut-avalidier";
@@ -1342,6 +1349,7 @@ function renderItemsTab(){
       <td>${it.categorie}</td>
       <td title="${it.notes||''}">${it.item}${it.notes?" 📝":""}</td>
       <td class="amount" style="${!it.devis?.length?'color:#c62828;font-weight:600':''}" title="${!it.devis?.length?'Aucun devis associé — montant non justifié':''}">${fmt(it.cout_ht)}${!it.devis?.length?' ⚠':''}</td>
+      <td style="text-align:center;font-size:0.82rem">${(itemTva(it)*100).toFixed(0)}%</td>
       <td style="text-align:center">${it.annee_depense||"—"}</td>
       <td>${badgeCont(it)}</td>
       <td class="amount">${it.contrat_id?fmt(Math.round(subvItem(it))):"—"}</td>
@@ -1357,6 +1365,7 @@ function renderItemsTab(){
     +`<tr class="total-row">
       <td colspan="2">TOTAL (${items.length} items)</td>
       <td class="amount">${fmt(items.reduce((s,i)=>s+i.cout_ht,0))}</td>
+      <td style="text-align:center;font-size:0.73rem">—</td>
       <td></td>
       <td style="font-size:0.73rem">CoR: ${fmt(items.filter(i=>i.contrat_id).reduce((s,i)=>s+i.cout_ht,0))}</td>
       <td class="amount">${fmt(Math.round(items.filter(i=>i.contrat_id).reduce((s,i)=>s+subvItem(i),0)))}</td>
@@ -1449,9 +1458,11 @@ function renderPlanTab(){
 
   let h=`<thead><tr><th style="min-width:200px">Poste</th>${hdr}</tr></thead><tbody>`;
   h+=`<tr class="section-row"><td colspan="${ANNEES.length+2}">DÉPENSES</td></tr>`;
-  h+=row("▶ Travaux (total)",ANNEES.map(a=>pl[a].travaux),"subsection-row");
+  h+=row("▶ Travaux (TTC)",ANNEES.map(a=>pl[a].travaux),"subsection-row");
+  h+=row("↳ dont HT",ANNEES.map(a=>pl[a].travaux_ht),"detail-sub-row",20);
+  h+=row("↳ dont TVA",ANNEES.map(a=>pl[a].travaux-pl[a].travaux_ht),"detail-sub-row",20);
   const cats=[...new Set(state.items.map(i=>i.categorie))];
-  for(const c of cats){const v=ANNEES.map(a=>pl[a].tcat[c]||0);if(v.some(x=>x>0))h+=row("↳ "+c,v,"detail-sub-row",20);}
+  for(const c of cats){const v=ANNEES.map(a=>pl[a].tcat[c]||0);if(v.some(x=>x>0))h+=row("↳ "+c+" (TTC)",v,"detail-sub-row",20);}
   h+=row("▶ Remb. emprunts",ANNEES.map(a=>pl[a].remb),"subsection-row");
   for(const emp of state.emprunts){const v=ANNEES.map(a=>annuiteAn(emp,a));if(v.some(x=>x>0))h+=row("↳ "+emp.nom,v,"detail-sub-row",20);}
   const dv=ANNEES.map(a=>pl[a].dette);if(dv.some(x=>x>0))h+=row("↳ Dette existante",dv,"detail-sub-row",20);
@@ -1582,7 +1593,7 @@ function closeModal(id){document.getElementById(id).classList.remove("open");}
 
 function openParamsModal(){
   const p=state.parametres;
-  document.getElementById("p-taux-fctva").value=p.taux_fctva*100;
+  document.getElementById("p-taux-tva-defaut").value=(p.taux_tva_defaut??0.10)*100;
   document.getElementById("p-tresorerie").value=p.tresorerie_initiale;
   document.getElementById("p-username").value=state.ui.userName||'';
   const g=document.getElementById("dette-grid");
@@ -1591,7 +1602,7 @@ function openParamsModal(){
 }
 function saveParams(){
   const p=state.parametres;
-  p.taux_fctva=(parseFloat(document.getElementById("p-taux-fctva").value)||10)/100;
+  p.taux_tva_defaut=(parseFloat(document.getElementById("p-taux-tva-defaut").value)||10)/100;
   p.tresorerie_initiale=parseInt(document.getElementById("p-tresorerie").value)||0;
   ANNEES.forEach(a=>p.dette_existante[a]=parseInt(document.getElementById("d-"+a).value)||0);
   state.ui.userName=(document.getElementById("p-username").value||'').trim().slice(0,30);
@@ -1609,6 +1620,7 @@ function openItemModal(id){
   document.getElementById("f-cat").value=(it&&state.categories.includes(it.categorie))?it.categorie:state.categories[0]||"";
   document.getElementById("f-item").value=it?it.item:"";
   document.getElementById("f-cout").value=it?it.cout_ht:"";
+  document.getElementById("f-taux-tva").value=it&&it.taux_tva!=null?(it.taux_tva*100).toFixed(1):((state.parametres.taux_tva_defaut??0.10)*100).toFixed(1);
   document.getElementById("f-statut").value=it?it.statut:"à valider";
   document.getElementById("f-fctva").checked=it?it.fctva:true;
   document.getElementById("f-acompte-pct").value=it?(it.acompte_pct||0):0;
@@ -1764,6 +1776,7 @@ function saveItem(){
     acompte_pct:ap,
     annee_acompte:ap>0?document.getElementById("f-annee-acompte").value:null,
     fctva:document.getElementById("f-fctva").checked,
+    taux_tva:(()=>{const v=parseFloat(document.getElementById("f-taux-tva").value);return isNaN(v)?null:v/100;})(),
     statut:document.getElementById("f-statut").value,
     notes:document.getElementById("f-notes").value.trim(),
     // Nouveaux champs v3
