@@ -446,7 +446,7 @@
       <div id="dossier-engagements">
         <div class="engagement-row">
           <input type="checkbox" id="eng-duree" onchange="saveEngagement('duree_3ans',this.checked)" />
-          <label for="eng-duree">Réalisation du programme dans un délai de <strong>3 ans</strong> à compter de l'approbation de la Région</label>
+          <label for="eng-duree">Réalisation du programme dans un délai de <strong>5 ans</strong> à compter de la date d'approbation du contrat par la dernière assemblée délibérante</label>
         </div>
         <div class="engagement-row">
           <input type="checkbox" id="eng-fonct" onchange="saveEngagement('frais_fonctionnement',this.checked)" />
@@ -2086,7 +2086,7 @@ function calcChecklist(contratId){
       const nb=requis.filter(k=>eng[k]).length;
       const ok=nb===requis.length;
       const warn=nb>0&&nb<requis.length;
-      const manq=requis.filter(k=>!eng[k]).map(k=>({duree_3ans:"Durée 3 ans",frais_fonctionnement:"Frais fonctionnement",non_commencement:"Non-commencement",maintien_destination:"Maintien destination",mention_region:"Mention Région/Dépt"}[k]));
+      const manq=requis.filter(k=>!eng[k]).map(k=>({duree_3ans:"Durée 5 ans",frais_fonctionnement:"Frais fonctionnement",non_commencement:"Non-commencement",maintien_destination:"Maintien destination",mention_region:"Mention Région/Dépt"}[k]));
       return check(ok,warn,manq,"Engagements du bénéficiaire (5 engagements)","Onglet Dossier CoR","");
     })(),
     ...itemsCor.map(it=>{
@@ -2112,6 +2112,14 @@ function calcChecklist(contratId){
       if(!hasAbf)return{piece:"Avis ABF (non applicable)",statut:"ok",source:"—",lien:"",manquants:[]};
       const ok=!!(eng.avis_abf&&eng.date_avis_abf);
       return check(ok,!!eng.avis_abf,ok?[]:["Opérations en zone ABF : avis requis"],"Avis ABF (Architecte des Bâtiments de France)","Onglet Dossier CoR","");
+    })(),
+    (()=>{
+      const hasDossierPhoto=itemsCor.some(i=>i.pieces_jointes?.length>0);
+      return check(hasDossierPhoto,false,hasDossierPhoto?[]:["Aucune pièce jointe renseignée dans les fiches items (photos du site)"],"Dossier photographique (état actuel des sites)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
+    })(),
+    (()=>{
+      const hasDevis=itemsCor.some(i=>i.niveau_etudes&&["APS","APD","PRO","DCE"].includes(i.niveau_etudes));
+      return check(hasDevis,false,hasDevis?[]:["Aucune opération avec niveau d'études APS ou supérieur — devis par lot requis"],"Devis quantitatifs par lot + plans (niveau APS minimum)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
     })(),
   ];
   return items;
@@ -2188,7 +2196,7 @@ function buildDossierPDF(contratId){
   newPage();
   h1("2. Engagements du bénéficiaire");
   const eng=state.parametres.engagements||{};
-  [["duree_3ans","Réalisation dans un délai de 3 ans après approbation de la Région"],
+  [["duree_3ans","Réalisation dans un délai de 5 ans après approbation du contrat"],
    ["frais_fonctionnement","Prise en charge des frais de fonctionnement et d'entretien"],
    ["non_commencement","Non-commencement des travaux avant approbation"],
    ["maintien_destination","Maintien de la destination des équipements pendant 10 ans"],
