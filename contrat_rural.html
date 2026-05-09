@@ -347,11 +347,6 @@
             <textarea id="com-contexte" rows="3" placeholder="Situation par rapport à l'intercommunalité, aux axes routiers, au bassin de vie…" onchange="saveCommuneField('contexte_territorial',this.value)"></textarea>
           </div>
         </div>
-        <div class="form-row full">
-          <div class="form-group"><label>Enjeux stratégiques</label>
-            <textarea id="com-enjeux" rows="3" placeholder="Objectifs de la municipalité, enjeux de développement durable, attractivité…" onchange="saveCommuneField('enjeux_strategiques',this.value)"></textarea>
-          </div>
-        </div>
       </div>
 
       <div class="form-divider"></div>
@@ -377,14 +372,6 @@
         </div>
       </div>
 
-      <div class="form-divider"></div>
-      <div class="commune-section">
-        <p class="form-section-title">Délibération du Contrat Rural<span class="required-star">*</span></p>
-        <div class="form-row">
-          <div class="form-group"><label>Date de délibération<span class="required-star">*</span></label><input type="date" id="com-delib-date" onchange="saveCommuneField('date_deliberation_cor',this.value)" /></div>
-          <div class="form-group"><label>Numéro de délibération</label><input type="text" id="com-delib-num" placeholder="Ex : 2026-04-15-01" onchange="saveCommuneField('numero_deliberation_cor',this.value)" /></div>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -665,13 +652,24 @@
         </div>
         <div class="form-row full">
           <div class="form-group">
-            <label>Photos et documents <small style="color:#888;font-weight:400">(photos du site, devis, plans — JPG, PNG, PDF · max 10 Mo)</small></label>
-            <div id="f-fichiers-list" class="fichiers-list"></div>
+            <label>📷 Photos du site (état actuel) <small style="color:#888;font-weight:400">(JPG, PNG, GIF, WebP · max 10 Mo)</small></label>
+            <div id="f-photos-list" class="fichiers-list"></div>
             <label class="btn btn-outline btn-sm upload-label" style="margin-top:8px;display:inline-block">
-              📎 Ajouter des fichiers
-              <input type="file" id="f-upload-input" multiple accept="image/*,.pdf" style="display:none" onchange="uploadItemFiles(this)">
+              📎 Ajouter des photos
+              <input type="file" id="f-photos-upload-input" multiple accept="image/*" style="display:none" onchange="uploadItemFiles(this, 'photos')">
             </label>
-            <span id="f-upload-progress" style="display:none;font-size:.8rem;color:#666;margin-left:10px"></span>
+            <span id="f-photos-upload-progress" style="display:none;font-size:.8rem;color:#666;margin-left:10px"></span>
+          </div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group">
+            <label>📄 Devis et documents techniques <small style="color:#888;font-weight:400">(à partir d'APS — PDF, JPG, PNG · max 10 Mo)</small></label>
+            <div id="f-devis-list" class="fichiers-list"></div>
+            <label class="btn btn-outline btn-sm upload-label" style="margin-top:8px;display:inline-block">
+              📎 Ajouter des devis/documents
+              <input type="file" id="f-devis-upload-input" multiple accept=".pdf,image/*" style="display:none" onchange="uploadItemFiles(this, 'devis')">
+            </label>
+            <span id="f-devis-upload-progress" style="display:none;font-size:.8rem;color:#666;margin-left:10px"></span>
           </div>
         </div>
       </div>
@@ -856,6 +854,17 @@
       <div class="form-group"><label>Plafond (€)</label><input type="number" id="c-plafond" min="0" step="10000" value="500000" /></div>
       <div class="form-group"><label>Taux subvention (%)</label><input type="number" id="c-taux" min="0" max="100" step="1" value="70" /></div>
     </div>
+    <div class="form-divider"></div>
+    <p class="form-section-title">Contexte du Contrat Rural</p>
+    <div class="form-row full">
+      <div class="form-group"><label>Enjeux stratégiques du contrat</label>
+        <textarea id="c-enjeux" rows="3" placeholder="Objectifs de la municipalité, enjeux de développement durable, attractivité…"></textarea>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Date de délibération<span class="required-star">*</span></label><input type="date" id="c-delib-date" /></div>
+      <div class="form-group"><label>Numéro de délibération</label><input type="text" id="c-delib-num" placeholder="Ex: 2026-04-15-01" /></div>
+    </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('modal-contrat')">Annuler</button>
       <button class="btn btn-primary" onclick="saveContrat()">✓ Enregistrer</button>
@@ -875,11 +884,10 @@ const DEFAULT_COMMUNE = {
   departement:"Essonne", region:"Île-de-France",
   epci:"Communauté de Communes du Pays de Limours",
   population:0, superficie_km2:0,
-  presentation_generale:"", contexte_territorial:"", enjeux_strategiques:"",
+  presentation_generale:"", contexte_territorial:"",
   documents_urbanisme:{type:"",date_approbation:"",en_revision:false},
   maire:{nom:"",prenom:"",courriel:"",telephone:""},
-  adresse_mairie:{voie:"",cp:"",ville:"Courson-Monteloup"},
-  date_deliberation_cor:"", numero_deliberation_cor:""
+  adresse_mairie:{voie:"",cp:"",ville:"Courson-Monteloup"}
 };
 
 /* ===== ZONE ITEM ENRICHI ===== */
@@ -889,7 +897,8 @@ const DEFAULT_ITEM_FIELDS = {
   acces_abords:"", niveau_etudes:"", echeancier_phases:[],
   cout_fonctionnement_annuel:0, detail_fonctionnement:"",
   localisation:{adresse:"",parcelle_cadastrale:"",latitude:null,longitude:null},
-  contexte_abf:false, zone_protegee:"", pieces_jointes:[],
+  contexte_abf:false, zone_protegee:"",
+  photos:[], devis:[], pieces_jointes:[],
   date_premier_contrat_prestataire:"", travaux_demarres:false
 };
 
@@ -903,7 +912,7 @@ const INIT_ITEMS = [
 let state = {
   version:"3.0",
   commune:JSON.parse(JSON.stringify(DEFAULT_COMMUNE)),
-  contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70}],
+  contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:""}],
   parametres:{taux_fctva:0.16404,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0])),engagements:{}},
   items:JSON.parse(JSON.stringify(INIT_ITEMS)),
   emprunts:[{id:"ia9r4sk",nom:"Exemple de prêt",montant:100000,annee_souscription:2027,mois_souscription:1,duree_ans:10,taux:3,type:"annuites_constantes"}],
@@ -983,6 +992,23 @@ function migrateState(loaded){
   }
   // 3. Migrer items (ancien format + enrichissement v3)
   loaded.items=migrateItems(loaded.items).map(it=>({...DEFAULT_ITEM_FIELDS,...it}));
+  // 3.5 Split pieces_jointes into photos and devis (backward compatibility)
+  loaded.items.forEach(it => {
+    if (it.pieces_jointes && it.pieces_jointes.length > 0 && (!it.photos || it.photos.length === 0)) {
+      const photos = [];
+      const devis = [];
+      it.pieces_jointes.forEach(file => {
+        if (/\.pdf$/i.test(file)) {
+          devis.push(file);
+        } else {
+          photos.push(file);
+        }
+      });
+      it.photos = photos;
+      it.devis = devis;
+      console.log(`[Migration] Item ${it.id}: split ${it.pieces_jointes.length} files into ${photos.length} photos + ${devis.length} devis`);
+    }
+  });
   // 4. Étendre à 2033
   if(!loaded.parametres)loaded.parametres={};
   if(!loaded.parametres.dette_existante)loaded.parametres.dette_existante={};
@@ -1002,6 +1028,14 @@ function migrateState(loaded){
     else loaded.commune.adresse_mairie={...DEFAULT_COMMUNE.adresse_mairie,...loaded.commune.adresse_mairie};
     if(!loaded.commune.documents_urbanisme)loaded.commune.documents_urbanisme={...DEFAULT_COMMUNE.documents_urbanisme};
     else loaded.commune.documents_urbanisme={...DEFAULT_COMMUNE.documents_urbanisme,...loaded.commune.documents_urbanisme};
+  }
+  // 6. Migration rétro-compatibilité : données anciennes commune → contrats
+  if(loaded.commune?.enjeux_strategiques || loaded.commune?.date_deliberation_cor){
+    loaded.contrats.forEach(c=>{
+      if(!c.enjeux_strategiques && loaded.commune?.enjeux_strategiques)c.enjeux_strategiques=loaded.commune.enjeux_strategiques;
+      if(!c.date_deliberation_cor && loaded.commune?.date_deliberation_cor)c.date_deliberation_cor=loaded.commune.date_deliberation_cor;
+      if(!c.numero_deliberation_cor && loaded.commune?.numero_deliberation_cor)c.numero_deliberation_cor=loaded.commune.numero_deliberation_cor;
+    });
   }
   return loaded;
 }
@@ -1574,7 +1608,8 @@ function openItemModal(id){
   document.getElementById("f-objectifs").value=it?.objectifs_besoins||"";
   document.getElementById("f-insertion").value=it?.insertion_paysage_urbanisme||"";
   document.getElementById("f-niveau-etudes").value=it?.niveau_etudes||"";
-  renderPiecesJointes(it?.pieces_jointes||[]);
+  renderPhotos(it?.photos||[]);
+  renderDevis(it?.devis||[]);
   const pe=it?.performance_energetique||{};
   document.getElementById("f-pe-niveau").value=pe.niveau_vise||"";
   document.getElementById("f-pe-isolation").value=pe.isolation||"";
@@ -1690,7 +1725,9 @@ function saveItem(){
     objectifs_besoins:document.getElementById("f-objectifs").value.trim(),
     insertion_paysage_urbanisme:document.getElementById("f-insertion").value.trim(),
     niveau_etudes:document.getElementById("f-niveau-etudes").value,
-    pieces_jointes:getPiecesJointesFromUI(),
+    photos:getPhotosFromUI(),
+    devis:getDevisFromUI(),
+    pieces_jointes:[...getPhotosFromUI(),...getDevisFromUI()],
     performance_energetique:{
       niveau_vise:document.getElementById("f-pe-niveau").value.trim(),
       isolation:document.getElementById("f-pe-isolation").value.trim(),
@@ -1734,6 +1771,9 @@ function openContratModal(id){
   document.getElementById("c-annee-fin").value=c?c.annee_fin:2031;
   document.getElementById("c-plafond").value=c?c.plafond:500000;
   document.getElementById("c-taux").value=c?Math.round(c.taux*100):70;
+  document.getElementById("c-enjeux").value=c?c.enjeux_strategiques:"";
+  document.getElementById("c-delib-date").value=c?c.date_deliberation_cor:"";
+  document.getElementById("c-delib-num").value=c?c.numero_deliberation_cor:"";
   openModal("modal-contrat");
 }
 function saveContrat(){
@@ -1744,17 +1784,20 @@ function saveContrat(){
   const plafond=parseInt(document.getElementById("c-plafond").value)||500000;
   const taux=(parseFloat(document.getElementById("c-taux").value)||70)/100;
   const couleur=document.getElementById("c-couleur").value;
+  const enjeux_strategiques=document.getElementById("c-enjeux").value.trim();
+  const date_deliberation_cor=document.getElementById("c-delib-date").value;
+  const numero_deliberation_cor=document.getElementById("c-delib-num").value.trim();
   if(annee_fin<annee_debut){alert("L'année de fin doit être ≥ à l'année de début.");return;}
   const outsideItems=state.items.filter(i=>i.contrat_id===id&&(i.annee_depense<annee_debut||i.annee_depense>annee_fin));
   if(outsideItems.length>0){
     if(!confirm(`${outsideItems.length} item(s) seront hors-fenêtre :\n${outsideItems.map(i=>i.item).join(", ")}\n\nContinuer ?`))return;
   }
   const idx=state.contrats.findIndex(x=>x.id===id);
-  if(idx>=0)state.contrats[idx]={...state.contrats[idx],nom,annee_debut,annee_fin,plafond,taux,couleur};
+  if(idx>=0)state.contrats[idx]={...state.contrats[idx],nom,annee_debut,annee_fin,plafond,taux,couleur,enjeux_strategiques,date_deliberation_cor,numero_deliberation_cor};
   closeModal("modal-contrat");saveState();renderAll();
 }
 function addSecondContrat(){
-  state.contrats.push({id:"cor2",nom:"CoR 2",couleur:"#1565c0",annee_debut:2030,annee_fin:2033,plafond:500000,taux:0.70});
+  state.contrats.push({id:"cor2",nom:"CoR 2",couleur:"#1565c0",annee_debut:2030,annee_fin:2033,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:""});
   saveState();renderAll();
 }
 function deleteContrat(id){
@@ -1944,8 +1987,13 @@ function calcItemCompletude(item){
     item.description_technique?.trim(),
     item.echeancier_phases?.length>0,
     item.cout_fonctionnement_annuel>=0&&item.cout_fonctionnement_annuel!==undefined,
-    item.localisation?.adresse?.trim()
+    item.localisation?.adresse?.trim(),
+    item.photos?.length>0
   ];
+  const needsDevis=item.niveau_etudes&&["APS","APD","PRO","DCE"].includes(item.niveau_etudes);
+  if(needsDevis){
+    champs.push(item.devis?.length>0);
+  }
   const remplis=champs.filter(Boolean).length;
   const pct=Math.round(remplis/champs.length*100);
   const niveau=pct===100?"complet":pct>=50?"partiel":"insuffisant";
@@ -2136,18 +2184,46 @@ function calcChecklist(contratId){
       return check(ok,!!eng.avis_abf,ok?[]:["Opérations en zone ABF : avis requis"],"Avis ABF (Architecte des Bâtiments de France)","Onglet Dossier CoR","");
     })(),
     (()=>{
-      const hasDossierPhoto=itemsCor.some(i=>i.pieces_jointes?.length>0);
-      return check(hasDossierPhoto,false,hasDossierPhoto?[]:["Aucune pièce jointe renseignée dans les fiches items (photos du site)"],"Dossier photographique (état actuel des sites)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
+      const hasDossierPhoto=itemsCor.some(i=>i.photos?.length>0);
+      return check(hasDossierPhoto,false,hasDossierPhoto?[]:["Aucune photo de site renseignée dans les fiches items"],"Dossier photographique (état actuel des sites)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
     })(),
     (()=>{
-      const hasDevis=itemsCor.some(i=>i.niveau_etudes&&["APS","APD","PRO","DCE"].includes(i.niveau_etudes));
-      return check(hasDevis,false,hasDevis?[]:["Aucune opération avec niveau d'études APS ou supérieur — devis par lot requis"],"Devis quantitatifs par lot + plans (niveau APS minimum)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
+      const itemsNeedingDevis=itemsCor.filter(i=>i.niveau_etudes&&["APS","APD","PRO","DCE"].includes(i.niveau_etudes));
+      const hasRequiredDevis=itemsNeedingDevis.length===0||itemsNeedingDevis.some(i=>i.devis?.length>0);
+      const missingDevis=itemsNeedingDevis.filter(i=>!i.devis?.length>0).length;
+      return check(hasRequiredDevis,false,hasRequiredDevis?[]:missingDevis>0?[`Opérations APS+ sans devis : ${missingDevis} item(s)`]:[],"Devis quantitatifs par lot + plans (niveau APS minimum)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
     })(),
   ];
   return items;
 }
 
 /* ===== ZONE UPLOAD ===== */
+function renderAttachedFiles(files, containerId){
+  const div=document.getElementById(containerId);
+  if(!div)return;
+  if(!files?.length){div.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';return;}
+  div.innerHTML=files.map(f=>{
+    const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f);
+    const url=`uploads/${encodeURIComponent(f)}`;
+    const label=f.replace(/^[^_]+_[a-f0-9]{8}_/,'');
+    return`<div class="fichier-item" data-name="${f}">
+      ${isImg
+        ?`<a href="${url}" target="_blank"><img src="${url}" class="fichier-thumb" alt="${label}" onerror="this.style.display='none'"></a>`
+        :`<a href="${url}" target="_blank" title="Ouvrir ${label}"><span class="fichier-icon">📄</span></a>`}
+      <span class="fichier-name" title="${label}">${label}</span>
+      <button type="button" class="fichier-del" onclick="deleteFichier('${f}',this.closest('.fichier-item'))" title="Supprimer">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function renderPhotos(files){
+  renderAttachedFiles(files, 'f-photos-list');
+}
+
+function renderDevis(files){
+  renderAttachedFiles(files, 'f-devis-list');
+}
+
 function renderPiecesJointes(files){
   const div=document.getElementById('f-fichiers-list');
   if(!div)return;
@@ -2166,25 +2242,43 @@ function renderPiecesJointes(files){
   }).join('');
 }
 
+function getPhotosFromUI(){
+  const div=document.getElementById('f-photos-list');
+  if(!div)return[];
+  return Array.from(div.querySelectorAll('.fichier-item[data-name]')).map(el=>el.dataset.name);
+}
+
+function getDevisFromUI(){
+  const div=document.getElementById('f-devis-list');
+  if(!div)return[];
+  return Array.from(div.querySelectorAll('.fichier-item[data-name]')).map(el=>el.dataset.name);
+}
+
 function getPiecesJointesFromUI(){
   const div=document.getElementById('f-fichiers-list');
   if(!div)return[];
   return Array.from(div.querySelectorAll('.fichier-item[data-name]')).map(el=>el.dataset.name);
 }
 
-async function uploadItemFiles(input){
+async function uploadItemFiles(input, fileType='photos'){
   if(!input.files.length)return;
-  const progress=document.getElementById('f-upload-progress');
+  const progressId=fileType==='photos'?'f-photos-upload-progress':'f-devis-upload-progress';
+  const progress=document.getElementById(progressId);
   const itemId=document.getElementById('edit-item-id').value||'tmp';
   const fd=new FormData();
   fd.append('item_id',itemId);
+  fd.append('file_type',fileType);
   Array.from(input.files).forEach(f=>fd.append('files[]',f));
   progress.style.display='inline';
   progress.textContent='Envoi en cours…';
   try{
     const resp=await fetch('api/upload.php',{method:'POST',headers:{'X-Token':API_TOKEN},body:fd});
     const data=await resp.json();
-    renderPiecesJointes([...getPiecesJointesFromUI(),...(data.uploaded||[])]);
+    if(fileType==='photos'){
+      renderPhotos([...getPhotosFromUI(),...(data.uploaded||[])]);
+    }else{
+      renderDevis([...getDevisFromUI(),...(data.uploaded||[])]);
+    }
     progress.textContent=`✓ ${data.uploaded?.length||0} fichier(s) envoyé(s)`;
     setTimeout(()=>{progress.style.display='none';},2500);
   }catch(e){
