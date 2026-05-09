@@ -379,6 +379,7 @@
   <div id="tab-items" class="tab-panel active">
     <div class="filters-bar">
       <button class="btn btn-green" onclick="openItemModal(null)">+ Ajouter un item</button>
+      <button class="btn btn-outline" onclick="openCategoriesModal()">⚙ Catégories</button>
       <label>Catégorie <select id="filter-cat" onchange="renderItemsTab()"><option value="">Toutes</option></select></label>
       <label>Contrat <select id="filter-contrat" onchange="renderItemsTab()"><option value="">Tous</option></select></label>
       <label>Statut <select id="filter-statut" onchange="renderItemsTab()">
@@ -551,12 +552,7 @@
       <div class="item-section-body">
         <div class="form-row">
           <div class="form-group"><label>Catégorie</label>
-            <select id="f-cat">
-              <option>Routes</option><option>Éclairage</option><option>Mairie divers</option>
-              <option>Cour Oasis</option><option>École bâtiment</option><option>Biodiversité</option>
-              <option>Chemin cyclable</option><option>Parc de loisirs</option><option>MAM</option>
-              <option>Salle polyvalente</option><option>Autre</option>
-            </select>
+            <select id="f-cat"></select>
           </div>
           <div class="form-group"><label>Statut</label>
             <select id="f-statut">
@@ -880,6 +876,32 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-categories">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <span class="modal-title">⚙ Gérer les catégories</span>
+      <button class="modal-close" onclick="closeModal('modal-categories')">✕</button>
+    </div>
+    <p style="font-size:.85rem;color:#666;margin:0 0 12px">Renommez en cliquant sur le nom · La suppression est bloquée si des items utilisent la catégorie.</p>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr style="font-size:.8rem;color:#888;border-bottom:1px solid #eee">
+        <th style="text-align:left;padding:4px 8px">Catégorie</th>
+        <th style="text-align:center;padding:4px 8px">Items</th>
+        <th style="width:40px"></th>
+      </tr></thead>
+      <tbody id="categories-tbody"></tbody>
+    </table>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <input type="text" id="new-categorie-input" placeholder="Nouvelle catégorie…" style="flex:1"
+             onkeydown="if(event.key==='Enter')addCategorie()">
+      <button class="btn btn-green" onclick="addCategorie()">+ Ajouter</button>
+    </div>
+    <div class="modal-footer" style="margin-top:12px">
+      <button class="btn btn-primary" onclick="closeModal('modal-categories')">Fermer</button>
+    </div>
+  </div>
+</div>
+
 <footer>Mairie de Courson-Monteloup · Contrats Ruraux 2026–2033</footer>
 
 <script>
@@ -918,11 +940,14 @@ const INIT_ITEMS = [
   {id:"i03",categorie:"Éclairage",item:"Exemple : éclairage public",cout_ht:30000,annee_depense:2029,contrat_id:null,annee_subvention_cor:null,acompte_pct:0,annee_acompte:null,fctva:true,statut:"à valider",notes:""},
 ];
 
+const INIT_CATEGORIES = ["Routes","Éclairage","Mairie divers","Cour Oasis","École bâtiment","Biodiversité","Chemin cyclable","Parc de loisirs","MAM","Salle polyvalente","Autre"];
+
 let state = {
   version:"3.0",
   commune:JSON.parse(JSON.stringify(DEFAULT_COMMUNE)),
   contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:""}],
   parametres:{taux_fctva:0.16404,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0])),engagements:{}},
+  categories:[...INIT_CATEGORIES],
   items:JSON.parse(JSON.stringify(INIT_ITEMS)),
   emprunts:[{id:"ia9r4sk",nom:"Exemple de prêt",montant:100000,annee_souscription:2027,mois_souscription:1,duree_ans:10,taux:3,type:"annuites_constantes"}],
   virement_fonctionnement:{2026:0,2027:0,2028:0,2029:0,2030:0,2031:0,2032:0,2033:0},
@@ -1048,6 +1073,11 @@ function migrateState(loaded){
       if(!c.numero_deliberation_cor && loaded.commune?.numero_deliberation_cor)c.numero_deliberation_cor=loaded.commune.numero_deliberation_cor;
     });
   }
+  // 7. Catégories
+  if(!loaded.categories||!loaded.categories.length){
+    const fromItems=[...new Set((loaded.items||[]).map(i=>i.categorie).filter(Boolean))];
+    loaded.categories=[...new Set([...INIT_CATEGORIES,...fromItems])];
+  }
   return loaded;
 }
 
@@ -1056,6 +1086,7 @@ function applyMigrated(migrated){
   state.contrats=migrated.contrats;
   state.parametres={...state.parametres,...migrated.parametres};
   state.items=migrated.items;
+  if(migrated.categories?.length)state.categories=migrated.categories;
   state.emprunts=migrated.emprunts||[];
   state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
   if(migrated.ui)state.ui={...state.ui,...migrated.ui};
@@ -1269,7 +1300,7 @@ function renderItemsTab(){
   if(prevCont)fcont.value=prevCont;
   const fcontVal=fcont.value;
 
-  const cats=[...new Set(state.items.map(i=>i.categorie))].sort();
+  const cats=state.categories;
   const sel=document.getElementById("filter-cat");
   const prev=sel.value;
   sel.innerHTML='<option value="">Toutes</option>'+cats.map(c=>`<option value="${c}"${c===prev?" selected":""}>${c}</option>`).join("");
@@ -1574,7 +1605,8 @@ function openItemModal(id){
   const it=isNew?null:state.items.find(i=>i.id===id);
 
   // Champs existants
-  document.getElementById("f-cat").value=it?it.categorie:"Routes";
+  document.getElementById("f-cat").innerHTML=state.categories.map(c=>`<option value="${c}">${c}</option>`).join("");
+  document.getElementById("f-cat").value=(it&&state.categories.includes(it.categorie))?it.categorie:state.categories[0]||"";
   document.getElementById("f-item").value=it?it.item:"";
   document.getElementById("f-cout").value=it?it.cout_ht:"";
   document.getElementById("f-statut").value=it?it.statut:"à valider";
@@ -1771,6 +1803,64 @@ function saveItem(){
 function delItem(id){
   const it=state.items.find(i=>i.id===id);
   if(it&&confirm(`Supprimer "${it.item}" ?`)){state.items=state.items.filter(i=>i.id!==id);renderAll();saveState();}
+}
+
+/* ---- Catégories Modal ---- */
+function openCategoriesModal(){
+  renderCategoriesModal();
+  document.getElementById("modal-categories").style.display="flex";
+}
+
+function renderCategoriesModal(){
+  document.getElementById("categories-tbody").innerHTML=state.categories.map((cat,i)=>{
+    const count=state.items.filter(it=>it.categorie===cat).length;
+    const canDel=count===0;
+    return `<tr style="border-bottom:1px solid #f0f0f0">
+      <td style="padding:6px 8px"><input type="text" value="${cat.replace(/"/g,'&quot;')}"
+        style="width:100%;border:1px solid #ddd;border-radius:4px;padding:4px 8px;font-size:.9rem"
+        onblur="renameCategorie(${i},this.value.trim())"
+        onkeydown="if(event.key==='Enter')this.blur()"></td>
+      <td style="text-align:center;color:#666;font-size:.85rem;padding:6px 8px">${count}</td>
+      <td style="padding:6px 4px;text-align:center">
+        <button class="btn btn-danger btn-sm" onclick="deleteCategorie(${i})"
+          ${canDel?'':'disabled title="Des items utilisent cette catégorie"'}
+          style="${canDel?'':'opacity:.35;cursor:not-allowed'}">🗑</button>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function renameCategorie(idx,newName){
+  if(!newName||newName===state.categories[idx])return;
+  if(state.categories.some((c,i)=>i!==idx&&c===newName)){alert(`La catégorie "${newName}" existe déjà.`);renderCategoriesModal();return;}
+  const old=state.categories[idx];
+  state.categories[idx]=newName;
+  state.items.forEach(it=>{if(it.categorie===old)it.categorie=newName;});
+  renderCategoriesModal();
+  saveState();
+  renderItemsTab();
+}
+
+function deleteCategorie(idx){
+  const cat=state.categories[idx];
+  const count=state.items.filter(it=>it.categorie===cat).length;
+  if(count>0){alert(`Impossible : ${count} item(s) utilisent "${cat}".\nRéassignez-les d'abord.`);return;}
+  state.categories.splice(idx,1);
+  renderCategoriesModal();
+  saveState();
+  renderItemsTab();
+}
+
+function addCategorie(){
+  const input=document.getElementById("new-categorie-input");
+  const name=input.value.trim();
+  if(!name)return;
+  if(state.categories.includes(name)){alert(`La catégorie "${name}" existe déjà.`);return;}
+  state.categories.push(name);
+  input.value="";
+  renderCategoriesModal();
+  saveState();
+  renderItemsTab();
 }
 
 /* ---- Contrat Modal ---- */
