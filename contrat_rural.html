@@ -429,9 +429,10 @@
 
   <!-- Tab: Dossier CoR -->
   <div id="tab-dossier" class="tab-panel">
+    <div id="dossier-contrat-selector-wrap"></div>
     <div class="card">
       <div class="card-header">
-        <span class="card-title">📋 Checklist du dossier de candidature</span>
+        <span class="card-title" id="dossier-checklist-title">📋 Checklist du dossier de candidature</span>
         <div id="dossier-score-badge"></div>
       </div>
       <div class="table-wrap"><table class="checklist-table" id="dossier-checklist-table">
@@ -887,7 +888,7 @@ let state = {
   items:JSON.parse(JSON.stringify(INIT_ITEMS)),
   emprunts:[{id:"ia9r4sk",nom:"Exemple de prêt",montant:100000,annee_souscription:2027,mois_souscription:1,duree_ans:10,taux:3,type:"annuites_constantes"}],
   virement_fonctionnement:{2026:0,2027:0,2028:0,2029:0,2030:0,2031:0,2032:0,2033:0},
-  ui:{planSubvDeploye:false, userName:''}
+  ui:{planSubvDeploye:false, userName:'', dossierContratId:'cor1'}
 };
 let charts={};
 
@@ -1992,6 +1993,30 @@ function saveEngagement(key,val){
 }
 
 function renderDossierTab(){
+  // Sélecteur de contrat
+  if(!state.contrats.find(c=>c.id===state.ui.dossierContratId))
+    state.ui.dossierContratId=state.contrats[0]?.id||"cor1";
+  const selWrap=document.getElementById("dossier-contrat-selector-wrap");
+  if(selWrap){
+    selWrap.innerHTML=`<div class="card" style="margin-bottom:12px">
+      <div class="card-header" style="flex-wrap:wrap;gap:10px">
+        <span class="card-title">📁 Dossier de candidature</span>
+        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+          <span style="font-weight:600;color:#555">Contrat concerné :</span>
+          ${state.contrats.map(c=>`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600">
+            <input type="radio" name="dossier-cor-radio" value="${c.id}" ${state.ui.dossierContratId===c.id?"checked":""}
+              onchange="state.ui.dossierContratId=this.value;saveState();renderDossierTab()">
+            <span style="color:${c.couleur}">${c.nom}</span>
+            <span style="font-size:.8rem;color:#888;font-weight:400">(${c.annee_debut}–${c.annee_fin})</span>
+          </label>`).join("")}
+        </div>
+      </div>
+    </div>`;
+  }
+  const contratActif=state.contrats.find(c=>c.id===state.ui.dossierContratId)||state.contrats[0];
+  const titleEl=document.getElementById("dossier-checklist-title");
+  if(titleEl)titleEl.textContent=`📋 Checklist — Dossier ${contratActif?.nom||"CoR"}`;
+
   // Remplir les checkboxes engagements
   const eng=state.parametres.engagements||{};
   const chks=[
@@ -2005,7 +2030,7 @@ function renderDossierTab(){
   dates.forEach(([elId,key])=>{const el=document.getElementById(elId);if(el)el.value=eng[key]||"";});
 
   // Checklist
-  const items=calcChecklist();
+  const items=calcChecklist(state.ui.dossierContratId);
   const ok=items.filter(i=>i.statut==="ok").length;
   const total=items.length;
   const pct=Math.round(ok/total*100);
@@ -2025,10 +2050,11 @@ function renderDossierTab(){
   }
 }
 
-function calcChecklist(){
+function calcChecklist(contratId){
+  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
   const c=state.commune;
   const eng=state.parametres.engagements||{};
-  const itemsCor=state.items.filter(i=>i.contrat_id);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
   const check=(ok,warn,manquants,piece,source,lien)=>({piece,statut:ok?"ok":warn?"warn":"ko",source,lien,manquants:ok||warn?[]:manquants});
 
   const items=[
@@ -2119,7 +2145,9 @@ function pdfHelpers(doc){
   return{addHeader,addFooter,newPage,h1,h2,p,kv,sp,line,margin,pageW,maxW,get y(){return y;},set y(v){y=v;}};
 }
 
-function buildDossierPDF(){
+function buildDossierPDF(contratId){
+  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
+  const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   const {addHeader,newPage,h1,h2,p,kv,sp,line,margin,pageW,maxW}=pdfHelpers(doc);
@@ -2131,7 +2159,7 @@ function buildDossierPDF(){
   let y=55;
   doc.setFontSize(22);doc.setFont(undefined,"bold");doc.setTextColor(26,58,92);
   doc.text("Dossier de candidature",pageW/2,y,{align:"center"});y+=10;
-  doc.setFontSize(18);doc.text("Contrat Rural",pageW/2,y,{align:"center"});y+=15;
+  doc.setFontSize(18);doc.text(`${contrat?.nom||"Contrat Rural"} (${contrat?.annee_debut}–${contrat?.annee_fin})`,pageW/2,y,{align:"center"});y+=15;
   doc.setFontSize(14);doc.setFont(undefined,"normal");doc.setTextColor(0,0,0);
   doc.text(`Commune de ${c.nom}`,pageW/2,y,{align:"center"});y+=8;
   doc.setFontSize(11);doc.text(`${c.departement} — ${c.region}`,pageW/2,y,{align:"center"});y+=15;
@@ -2172,8 +2200,8 @@ function buildDossierPDF(){
 
   // Section 3 : Programme
   newPage();
-  h1("3. Programme des opérations CoR");
-  const itemsCor=state.items.filter(i=>i.contrat_id);
+  h1(`3. Programme des opérations — ${contrat?.nom||"CoR"}`);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
   itemsCor.forEach((it,idx)=>{
     sp(2);h2(`Opération ${idx+1} : ${it.item}`);
     kv("Catégorie",it.categorie);kv("Contrat",getContrat(it.contrat_id)?.nom||it.contrat_id);
@@ -2216,7 +2244,9 @@ function buildDossierPDF(){
   return doc;
 }
 
-function buildCourrierCCPL(){
+function buildCourrierCCPL(contratId){
+  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
+  const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   const c=state.commune;
@@ -2233,12 +2263,12 @@ function buildCourrierCCPL(){
   doc.setFont(undefined,"normal");doc.text(`${c.nom}, le ${today}`,m+80,38);
   y=Math.max(y+10,55);
   doc.setFont(undefined,"bold");
-  const obj=doc.splitTextToSize("Objet : Information — Candidature au Contrat Rural Île-de-France / Essonne",mw);
+  const obj=doc.splitTextToSize(`Objet : Information — Candidature au ${contrat?.nom||"Contrat Rural"} Île-de-France / Essonne`,mw);
   doc.text(obj,m,y);y+=obj.length*5+8;
   doc.setFont(undefined,"normal");
-  const corps=`Madame, Monsieur le Président,\n\nConformément aux dispositions réglementaires applicables aux Contrats Ruraux de la Région Île-de-France et du Département de l'Essonne, la commune de ${c.nom} a l'honneur de vous informer de sa candidature au Contrat Rural.\n\nLe programme d'investissement envisagé porte sur les opérations suivantes :`;
+  const corps=`Madame, Monsieur le Président,\n\nConformément aux dispositions réglementaires applicables aux Contrats Ruraux de la Région Île-de-France et du Département de l'Essonne, la commune de ${c.nom} a l'honneur de vous informer de sa candidature au ${contrat?.nom||"Contrat Rural"}.\n\nLe programme d'investissement envisagé porte sur les opérations suivantes :`;
   doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
-  const itemsCor=state.items.filter(i=>i.contrat_id);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
   itemsCor.forEach((it,idx)=>{
     const cv=getContrat(it.contrat_id);
     const line=`${idx+1}. ${it.item} — ${fmt(it.cout_ht)} HT (${cv?.nom||""}, ${it.annee_depense})`;
@@ -2252,7 +2282,9 @@ function buildCourrierCCPL(){
   return doc;
 }
 
-function buildCourrierDDFiP(){
+function buildCourrierDDFiP(contratId){
+  contratId=contratId||state.ui.dossierContratId||state.contrats[0]?.id;
+  const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
   const {jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   const c=state.commune;
@@ -2270,9 +2302,9 @@ function buildCourrierDDFiP(){
   doc.setFont(undefined,"bold");
   const obj=doc.splitTextToSize("Objet : Demande d'avis — opérations subventionnées au titre du Contrat Rural",mw);
   doc.text(obj,m,y);y+=obj.length*5+8;doc.setFont(undefined,"normal");
-  const corps=`Madame, Monsieur le Directeur,\n\nLa commune de ${c.nom} envisage de présenter un dossier de candidature au Contrat Rural auprès de la Région Île-de-France et du Département de l'Essonne.\n\nConformément à la réglementation en vigueur, nous sollicitons votre avis sur les opérations suivantes :`;
+  const corps=`Madame, Monsieur le Directeur,\n\nLa commune de ${c.nom} envisage de présenter un dossier de candidature au ${contrat?.nom||"Contrat Rural"} auprès de la Région Île-de-France et du Département de l'Essonne.\n\nConformément à la réglementation en vigueur, nous sollicitons votre avis sur les opérations suivantes :`;
   doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
-  const itemsCor=state.items.filter(i=>i.contrat_id);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
   itemsCor.forEach((it,idx)=>{
     const cv=getContrat(it.contrat_id);
     [`${idx+1}. ${it.categorie} — ${it.item} : ${fmt(it.cout_ht)} HT`,
@@ -2290,50 +2322,59 @@ function buildCourrierDDFiP(){
 function genererDossierPDF(){
   const {jsPDF}=window.jspdf;
   if(!jsPDF){alert("jsPDF non disponible. Vérifiez votre connexion internet.");return;}
+  const cid=state.ui.dossierContratId||state.contrats[0]?.id;
+  const contrat=state.contrats.find(c=>c.id===cid);
   const c=state.commune;
   const nom=c.nom.replace(/\s+/g,"_");
-  buildDossierPDF().save(`dossier_cor_${nom}_${new Date().toISOString().slice(0,10)}.pdf`);
+  const corSlug=(contrat?.nom||"cor").replace(/\s+/g,"_").toLowerCase();
+  buildDossierPDF(cid).save(`dossier_${corSlug}_${nom}_${new Date().toISOString().slice(0,10)}.pdf`);
 }
 
 function genererCourriers(){
   const {jsPDF}=window.jspdf;
   if(!jsPDF){alert("jsPDF non disponible.");return;}
+  const cid=state.ui.dossierContratId||state.contrats[0]?.id;
+  const contrat=state.contrats.find(c=>c.id===cid);
   const c=state.commune;const nom=c.nom.replace(/\s+/g,"_");const d=new Date().toISOString().slice(0,10);
-  buildCourrierCCPL().save(`courrier_CCPL_${nom}_${d}.pdf`);
-  setTimeout(()=>buildCourrierDDFiP().save(`courrier_DDFiP_${nom}_${d}.pdf`),600);
+  const corSlug=(contrat?.nom||"cor").replace(/\s+/g,"_").toLowerCase();
+  buildCourrierCCPL(cid).save(`courrier_CCPL_${corSlug}_${nom}_${d}.pdf`);
+  setTimeout(()=>buildCourrierDDFiP(cid).save(`courrier_DDFiP_${corSlug}_${nom}_${d}.pdf`),600);
 }
 
 async function exporterZIP(){
   const {jsPDF}=window.jspdf;
   if(!jsPDF||!window.JSZip){alert("jsPDF ou JSZip non disponible. Vérifiez votre connexion.");return;}
+  const cid=state.ui.dossierContratId||state.contrats[0]?.id;
+  const contrat=state.contrats.find(c=>c.id===cid);
   const zip=new JSZip();
   const c=state.commune;const nom=c.nom.replace(/\s+/g,"_");const d=new Date().toISOString().slice(0,10);
-  zip.file(`dossier_cor_${nom}_${d}.pdf`,buildDossierPDF().output("arraybuffer"));
-  zip.file(`courrier_CCPL_${nom}_${d}.pdf`,buildCourrierCCPL().output("arraybuffer"));
-  zip.file(`courrier_DDFiP_${nom}_${d}.pdf`,buildCourrierDDFiP().output("arraybuffer"));
+  const corSlug=(contrat?.nom||"cor").replace(/\s+/g,"_").toLowerCase();
+  zip.file(`dossier_${corSlug}_${nom}_${d}.pdf`,buildDossierPDF(cid).output("arraybuffer"));
+  zip.file(`courrier_CCPL_${corSlug}_${nom}_${d}.pdf`,buildCourrierCCPL(cid).output("arraybuffer"));
+  zip.file(`courrier_DDFiP_${corSlug}_${nom}_${d}.pdf`,buildCourrierDDFiP(cid).output("arraybuffer"));
+  const itemsCor=state.items.filter(i=>i.contrat_id===cid);
   const readme=[
-    `DOSSIER DE CANDIDATURE — CONTRAT RURAL`,`Commune de ${c.nom} (${c.code_postal})`,
+    `DOSSIER DE CANDIDATURE — ${(contrat?.nom||"CONTRAT RURAL").toUpperCase()}`,
+    `Commune de ${c.nom} (${c.code_postal})`,
+    `Période : ${contrat?.annee_debut||""}–${contrat?.annee_fin||""}`,
     `Généré le ${new Date().toLocaleDateString("fr-FR")}`,``,
     `DOCUMENTS INCLUS :`,
-    `  1. dossier_cor_${nom}_${d}.pdf — Dossier complet`,
-    `  2. courrier_CCPL_${nom}_${d}.pdf — Courrier CCPL`,
-    `  3. courrier_DDFiP_${nom}_${d}.pdf — Demande d'avis DDFiP`,``,
+    `  1. dossier_${corSlug}_${nom}_${d}.pdf — Dossier complet`,
+    `  2. courrier_CCPL_${corSlug}_${nom}_${d}.pdf — Courrier CCPL`,
+    `  3. courrier_DDFiP_${corSlug}_${nom}_${d}.pdf — Demande d'avis DDFiP`,``,
     `PIÈCES À JOINDRE MANUELLEMENT :`,
     `  - Délibération du Conseil Municipal`,`  - Plans de localisation par opération`,
     `  - Dossier photographique`,`  - Devis quantitatifs par lot`,
     `  - Plans architecturaux (APS minimum)`,`  - Avis DDFiP (après réception)`,
     `  - Avis ABF (si opérations en zone protégée)`,``,
-    `OPÉRATIONS DU PROGRAMME :`,
-    ...state.items.filter(i=>i.contrat_id).map((it,idx)=>{
-      const cv=getContrat(it.contrat_id);
-      return`  ${idx+1}. [${cv?.nom||""}] ${it.item} — ${it.cout_ht.toLocaleString("fr-FR")} € HT (${it.annee_depense})`;
-    }),``,
-    `Total : ${state.items.filter(i=>i.contrat_id).reduce((s,i)=>s+i.cout_ht,0).toLocaleString("fr-FR")} € HT`
+    `OPÉRATIONS DU PROGRAMME (${contrat?.nom||"CoR"}) :`,
+    ...itemsCor.map((it,idx)=>`  ${idx+1}. ${it.item} — ${it.cout_ht.toLocaleString("fr-FR")} € HT (${it.annee_depense})`),``,
+    `Total : ${itemsCor.reduce((s,i)=>s+i.cout_ht,0).toLocaleString("fr-FR")} € HT`
   ].join("\n");
   zip.file("README.txt",readme);
   const blob=await zip.generateAsync({type:"blob"});
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);a.download=`dossier_cor_${nom}_${d}.zip`;a.click();URL.revokeObjectURL(a.href);
+  a.href=URL.createObjectURL(blob);a.download=`dossier_${corSlug}_${nom}_${d}.zip`;a.click();URL.revokeObjectURL(a.href);
 }
 
 /* ---- Init ---- */
