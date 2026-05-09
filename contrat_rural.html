@@ -672,6 +672,14 @@
             <span id="f-devis-upload-progress" style="display:none;font-size:.8rem;color:#666;margin-left:10px"></span>
           </div>
         </div>
+        <div class="form-row full" style="margin-top:4px">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.9rem;color:#555">
+            <input type="checkbox" id="f-sans-emprise" onchange="onSansEmpriseChange()">
+            Opération sans emprise physique (dispense de photo)
+            <small style="color:#888">(ex : achat matériel, prestation intellectuelle)</small>
+          </label>
+        </div>
+        <div id="item-manques-alert" style="display:none;margin-top:8px"></div>
       </div>
     </details>
 
@@ -899,7 +907,8 @@ const DEFAULT_ITEM_FIELDS = {
   localisation:{adresse:"",parcelle_cadastrale:"",latitude:null,longitude:null},
   contexte_abf:false, zone_protegee:"",
   photos:[], devis:[], pieces_jointes:[],
-  date_premier_contrat_prestataire:"", travaux_demarres:false
+  date_premier_contrat_prestataire:"", travaux_demarres:false,
+  sans_emprise_physique:false
 };
 
 const INIT_ITEMS = [
@@ -1301,7 +1310,7 @@ function renderItemsTab(){
     items.map(it=>`<tr>
       <td>${it.categorie}</td>
       <td title="${it.notes||''}">${it.item}${it.notes?" 📝":""}</td>
-      <td class="amount">${fmt(it.cout_ht)}</td>
+      <td class="amount" style="${!it.devis?.length?'color:#c62828;font-weight:600':''}" title="${!it.devis?.length?'Aucun devis associé — montant non justifié':''}">${fmt(it.cout_ht)}${!it.devis?.length?' ⚠':''}</td>
       <td style="text-align:center">${it.annee_depense||"—"}</td>
       <td>${badgeCont(it)}</td>
       <td class="amount">${it.contrat_id?fmt(Math.round(subvItem(it))):"—"}</td>
@@ -1613,6 +1622,8 @@ function openItemModal(id){
   document.getElementById("f-niveau-etudes").value=it?.niveau_etudes||"";
   renderAttachedFiles(it?.photos||[],'f-photos-list');
   renderAttachedFiles(it?.devis||[],'f-devis-list');
+  document.getElementById("f-sans-emprise").checked=!!it?.sans_emprise_physique;
+  refreshItemManquesAlert(it?.photos?.length??0,it?.devis?.length??0);
   const pe=it?.performance_energetique||{};
   document.getElementById("f-pe-niveau").value=pe.niveau_vise||"";
   document.getElementById("f-pe-isolation").value=pe.isolation||"";
@@ -1749,7 +1760,8 @@ function saveItem(){
     contexte_abf:document.getElementById("f-abf").checked,
     zone_protegee:document.getElementById("f-zone-protegee").value.trim(),
     date_premier_contrat_prestataire:document.getElementById("f-date-prest").value,
-    travaux_demarres:document.getElementById("f-travaux-demarres").checked
+    travaux_demarres:document.getElementById("f-travaux-demarres").checked,
+    sans_emprise_physique:document.getElementById("f-sans-emprise").checked
   };
   if(!it.item){alert("Veuillez saisir une description.");return;}
   if(id){const i=state.items.findIndex(x=>x.id===id);if(i>=0)state.items[i]=it;}
@@ -1979,6 +1991,7 @@ function updateCommuneCompletude(){
 
 /* ===== ZONE ITEM ENRICHI ===== */
 function calcItemCompletude(item){
+  const sansEmprise=!!item.sans_emprise_physique;
   const champs=[
     item.item?.trim(),
     item.cout_ht>0,
@@ -1986,16 +1999,18 @@ function calcItemCompletude(item){
     item.echeancier_phases?.length>0,
     item.cout_fonctionnement_annuel>=0&&item.cout_fonctionnement_annuel!==undefined,
     item.localisation?.adresse?.trim(),
-    item.photos?.length>0
+    item.devis?.length>0  // Critère B — toujours obligatoire
   ];
-  const needsDevis=item.niveau_etudes&&["APS","APD","PRO","DCE"].includes(item.niveau_etudes);
-  if(needsDevis){
-    champs.push(item.devis?.length>0);
+  if(!sansEmprise){
+    champs.push(item.photos?.length>0);  // Critère C — sauf dispense
   }
   const remplis=champs.filter(Boolean).length;
   const pct=Math.round(remplis/champs.length*100);
   const niveau=pct===100?"complet":pct>=50?"partiel":"insuffisant";
-  return{niveau,pct};
+  const manques=[];
+  if(!(item.devis?.length>0))manques.push("devis");
+  if(!sansEmprise&&!(item.photos?.length>0))manques.push("photos");
+  return{niveau,pct,manques};
 }
 
 const PHASES_LABELS=["Études","APS","APD","PRO","DCE","Travaux","Réception"];
@@ -2246,6 +2261,7 @@ async function uploadItemFiles(input, fileType='photos'){
     }else{
       renderDevis([...getDevisFromUI(),...(data.uploaded||[])]);
     }
+    refreshItemManquesAlert();
     progress.textContent=`✓ ${data.uploaded?.length||0} fichier(s) envoyé(s)`;
     setTimeout(()=>{progress.style.display='none';},2500);
   }catch(e){
@@ -2253,6 +2269,22 @@ async function uploadItemFiles(input, fileType='photos'){
     setTimeout(()=>{progress.style.display='none';},3000);
   }
   input.value='';
+}
+
+function onSansEmpriseChange(){refreshItemManquesAlert();}
+
+function refreshItemManquesAlert(photosCount,devisCount){
+  const sansEmprise=document.getElementById('f-sans-emprise')?.checked;
+  const photos=photosCount??document.querySelectorAll('#f-photos-list .fichier-item[data-name]').length;
+  const devis=devisCount??document.querySelectorAll('#f-devis-list .fichier-item[data-name]').length;
+  const manques=[];
+  if(!devis)manques.push("⚠️ Devis manquant");
+  if(!sansEmprise&&!photos)manques.push("⚠️ Photo de l'existant manquante");
+  const el=document.getElementById('item-manques-alert');
+  if(!el)return;
+  if(!manques.length){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='block';
+  el.innerHTML=`<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:8px 12px;font-size:.85rem;color:#856404">${manques.join(' &nbsp;·&nbsp; ')}</div>`;
 }
 
 async function deleteFichier(name,el){
@@ -2265,6 +2297,7 @@ async function deleteFichier(name,el){
   if(photosList&&!photosList.querySelectorAll('.fichier-item[data-name]').length)photosList.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
   const devisList=document.getElementById('f-devis-list');
   if(devisList&&!devisList.querySelectorAll('.fichier-item[data-name]').length)devisList.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
+  refreshItemManquesAlert();
 }
 
 /* ===== ZONE PDF ===== */
