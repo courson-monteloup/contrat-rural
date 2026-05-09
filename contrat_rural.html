@@ -643,7 +643,7 @@
           <div class="form-group"><label>Insertion paysagère / urbanisme</label>
             <textarea id="f-insertion" rows="2" placeholder="Intégration dans le cadre bâti, respect du PLU…"></textarea>
           </div>
-          <div class="form-group"><label>Niveau d'études atteint</label>
+          <div class="form-group"><label>Niveau d'études atteint <small style="color:#888;font-weight:400">(devis requis à partir d'APS)</small></label>
             <select id="f-niveau-etudes">
               <option value="">Non précisé</option>
               <option value="esquisse">Esquisse</option>
@@ -652,6 +652,12 @@
               <option value="PRO">PRO — Projet</option>
               <option value="DCE">DCE — Dossier de Consultation des Entreprises</option>
             </select>
+          </div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group">
+            <label>Photos et plans disponibles <small style="color:#888;font-weight:400">(une référence par ligne — ex : "photo_facade.jpg", "plan_masse_v2.pdf")</small></label>
+            <textarea id="f-pieces-jointes" rows="3" placeholder="photo_etat_existant.jpg&#10;plan_masse.pdf&#10;devis_lot1_maçonnerie.pdf"></textarea>
           </div>
         </div>
       </div>
@@ -1554,6 +1560,7 @@ function openItemModal(id){
   document.getElementById("f-objectifs").value=it?.objectifs_besoins||"";
   document.getElementById("f-insertion").value=it?.insertion_paysage_urbanisme||"";
   document.getElementById("f-niveau-etudes").value=it?.niveau_etudes||"";
+  document.getElementById("f-pieces-jointes").value=(it?.pieces_jointes||[]).join("\n");
   const pe=it?.performance_energetique||{};
   document.getElementById("f-pe-niveau").value=pe.niveau_vise||"";
   document.getElementById("f-pe-isolation").value=pe.isolation||"";
@@ -1669,6 +1676,7 @@ function saveItem(){
     objectifs_besoins:document.getElementById("f-objectifs").value.trim(),
     insertion_paysage_urbanisme:document.getElementById("f-insertion").value.trim(),
     niveau_etudes:document.getElementById("f-niveau-etudes").value,
+    pieces_jointes:document.getElementById("f-pieces-jointes").value.split("\n").map(s=>s.trim()).filter(Boolean),
     performance_energetique:{
       niveau_vise:document.getElementById("f-pe-niveau").value.trim(),
       isolation:document.getElementById("f-pe-isolation").value.trim(),
