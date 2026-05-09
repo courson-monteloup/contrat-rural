@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Contrats Ruraux 2026–2033 — Courson-Monteloup</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f5f7; color: #222; line-height: 1.5; font-size: 14px; }
@@ -182,6 +184,58 @@
       .charts-grid { grid-template-columns: 1fr; }
       header { padding: 10px 14px; }
     }
+
+    /* ===== ZONE COMMUNE ===== */
+    .completude-bar { height: 8px; background: #f0f4f8; border-radius: 4px; margin-bottom: 18px; overflow: hidden; }
+    .completude-fill { height: 100%; transition: width .3s ease; }
+    .completude-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; }
+    .completude-ok { background: #dcfce7; color: #166534; }
+    .completude-partiel { background: #fef9c3; color: #854d0e; }
+    .completude-ko { background: #fee2e2; color: #991b1b; }
+    .required-star { color: #dc2626; margin-left: 2px; }
+    .commune-section { margin-bottom: 22px; }
+    .commune-section:last-child { margin-bottom: 0; }
+
+    /* ===== ZONE ITEM ENRICHI ===== */
+    .modal-large { max-width: 780px !important; }
+    .item-section { border: 1px solid #e8ecf0; border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+    .item-section > summary { display: flex; align-items: center; gap: 8px; padding: 9px 14px; cursor: pointer; background: #f8fafc; font-size: 0.82rem; font-weight: 700; color: #1a3a5c; user-select: none; list-style: none; }
+    .item-section > summary::-webkit-details-marker { display: none; }
+    .item-section > summary::before { content: "▸"; font-size: 0.75rem; transition: transform .2s; margin-right: 2px; }
+    .item-section[open] > summary::before { transform: rotate(90deg); }
+    .item-section > summary:hover { background: #f0f4f8; }
+    .item-section-body { padding: 14px; }
+    .completude-item-badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 700; margin-left: 8px; }
+    .ci-complet { background: #dcfce7; color: #166534; }
+    .ci-partiel { background: #fef9c3; color: #854d0e; }
+    .ci-insuffisant { background: #fee2e2; color: #991b1b; }
+    .echeancier-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 6px; }
+    .echeancier-table th { background: #f0f4f8; padding: 5px 8px; text-align: left; font-size: 0.7rem; color: #555; border-bottom: 1px solid #dde1e7; }
+    .echeancier-table td { padding: 4px 5px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+    .echeancier-table select, .echeancier-table input { padding: 3px 6px; border: 1px solid #dde1e7; border-radius: 4px; font-size: 0.76rem; background: #fff; font-family: inherit; width: 100%; }
+    .echeancier-table input[type="number"] { text-align: right; }
+    .echeancier-warn { font-size: 0.75rem; color: #e65100; margin-top: 4px; }
+
+    /* ===== ZONE DOSSIER CoR ===== */
+    .checklist-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .checklist-table th { background: #f0f4f8; padding: 8px 12px; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .3px; color: #555; border-bottom: 2px solid #dde1e7; }
+    .checklist-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+    .checklist-table tr:hover td { background: #fafbfd; }
+    .checklist-link { color: #2563eb; cursor: pointer; text-decoration: underline; font-size: 0.75rem; }
+    .statut-ok { color: #2e7d32; font-size: 1.1rem; }
+    .statut-warn { color: #e65100; font-size: 1.1rem; }
+    .statut-ko { color: #dc2626; font-size: 1.1rem; }
+    .manquants-list { font-size: 0.72rem; color: #888; margin-top: 3px; }
+    .engagement-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+    .engagement-row:last-child { border-bottom: none; }
+    .engagement-row label { font-size: 0.82rem; line-height: 1.5; cursor: pointer; flex: 1; }
+    .engagement-row input[type="checkbox"] { margin-top: 2px; flex-shrink: 0; width: 15px; height: 15px; cursor: pointer; }
+    .engagement-date { padding: 3px 7px; border: 1px solid #dde1e7; border-radius: 4px; font-size: 0.76rem; }
+    .generation-btns { display: flex; gap: 12px; flex-wrap: wrap; padding: 6px 0; }
+    .dossier-score { font-size: 1.5rem; font-weight: 700; }
+    .dossier-score-ok { color: #2e7d32; }
+    .dossier-score-warn { color: #e65100; }
+    .dossier-score-ko { color: #dc2626; }
   </style>
 </head>
 <body>
@@ -210,12 +264,119 @@
   <div class="kpi-bar" id="kpi-bar"></div>
 
   <div class="tabs-nav">
+    <button class="tab-btn" onclick="switchTab('commune',this)">🏛️ Commune</button>
     <button class="tab-btn active" onclick="switchTab('items',this)">📋 Items</button>
     <button class="tab-btn" onclick="switchTab('contrats',this)">📄 Contrats</button>
     <button class="tab-btn" onclick="switchTab('plan',this)">📊 Plan de financement</button>
     <button class="tab-btn" onclick="switchTab('emprunts',this)">💳 Emprunts</button>
     <button class="tab-btn" onclick="switchTab('charts',this)">📈 Graphiques</button>
+    <button class="tab-btn" onclick="switchTab('dossier',this)">📁 Dossier CoR</button>
     <button class="tab-btn" onclick="switchTab('elus',this)">👥 Élus</button>
+  </div>
+
+  <!-- Tab: Commune -->
+  <div id="tab-commune" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🏛️ Identité et présentation de la commune</span>
+        <div id="commune-completude-badge" class="completude-badge completude-ko">0% rempli</div>
+      </div>
+      <div class="completude-bar"><div id="commune-completude-fill" class="completude-fill" style="width:0%;background:#dc2626"></div></div>
+
+      <div class="commune-section">
+        <p class="form-section-title">Identité administrative</p>
+        <div class="form-row">
+          <div class="form-group"><label>Nom de la commune<span class="required-star">*</span></label><input type="text" id="com-nom" onchange="saveCommuneField('nom',this.value)" /></div>
+          <div class="form-group"><label>Code postal<span class="required-star">*</span></label><input type="text" id="com-cp" onchange="saveCommuneField('code_postal',this.value)" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Code INSEE</label><input type="text" id="com-insee" onchange="saveCommuneField('code_insee',this.value)" /></div>
+          <div class="form-group"><label>EPCI<span class="required-star">*</span></label><input type="text" id="com-epci" onchange="saveCommuneField('epci',this.value)" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Département</label><input type="text" id="com-dept" onchange="saveCommuneField('departement',this.value)" /></div>
+          <div class="form-group"><label>Région</label><input type="text" id="com-region" onchange="saveCommuneField('region',this.value)" /></div>
+        </div>
+      </div>
+
+      <div class="form-divider"></div>
+      <div class="commune-section">
+        <p class="form-section-title">Données socio-démographiques</p>
+        <div class="form-row">
+          <div class="form-group"><label>Population (habitants)<span class="required-star">*</span></label><input type="number" id="com-pop" min="0" onchange="saveCommuneField('population',parseInt(this.value)||0)" /></div>
+          <div class="form-group"><label>Superficie (km²)</label><input type="number" id="com-superficie" min="0" step="0.1" onchange="saveCommuneField('superficie_km2',parseFloat(this.value)||0)" /></div>
+        </div>
+      </div>
+
+      <div class="form-divider"></div>
+      <div class="commune-section">
+        <p class="form-section-title">Contact mairie</p>
+        <div class="form-row">
+          <div class="form-group"><label>Prénom du maire</label><input type="text" id="com-maire-prenom" onchange="saveCommuneNested('maire','prenom',this.value)" /></div>
+          <div class="form-group"><label>Nom du maire<span class="required-star">*</span></label><input type="text" id="com-maire-nom" onchange="saveCommuneNested('maire','nom',this.value)" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Courriel</label><input type="email" id="com-maire-email" onchange="saveCommuneNested('maire','courriel',this.value)" /></div>
+          <div class="form-group"><label>Téléphone</label><input type="tel" id="com-maire-tel" onchange="saveCommuneNested('maire','telephone',this.value)" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Voie (adresse mairie)</label><input type="text" id="com-addr-voie" onchange="saveCommuneNested('adresse_mairie','voie',this.value)" /></div>
+          <div class="form-group"><label>Code postal mairie</label><input type="text" id="com-addr-cp" onchange="saveCommuneNested('adresse_mairie','cp',this.value)" /></div>
+        </div>
+      </div>
+
+      <div class="form-divider"></div>
+      <div class="commune-section">
+        <p class="form-section-title">Présentation et contexte<span class="required-star">*</span></p>
+        <div class="form-row full">
+          <div class="form-group"><label>Présentation générale de la commune<span class="required-star">*</span></label>
+            <textarea id="com-presentation" rows="5" placeholder="Décrire la commune, son histoire, ses atouts, sa situation géographique…" onchange="saveCommuneField('presentation_generale',this.value)"></textarea>
+          </div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group"><label>Contexte territorial</label>
+            <textarea id="com-contexte" rows="3" placeholder="Situation par rapport à l'intercommunalité, aux axes routiers, au bassin de vie…" onchange="saveCommuneField('contexte_territorial',this.value)"></textarea>
+          </div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group"><label>Enjeux stratégiques</label>
+            <textarea id="com-enjeux" rows="3" placeholder="Objectifs de la municipalité, enjeux de développement durable, attractivité…" onchange="saveCommuneField('enjeux_strategiques',this.value)"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-divider"></div>
+      <div class="commune-section">
+        <p class="form-section-title">Document d'urbanisme</p>
+        <div class="form-row">
+          <div class="form-group"><label>Type de document</label>
+            <select id="com-urba-type" onchange="saveCommuneNested('documents_urbanisme','type',this.value)">
+              <option value="">Non renseigné</option>
+              <option value="PLU">PLU — Plan Local d'Urbanisme</option>
+              <option value="PLUi">PLUi — PLU intercommunal</option>
+              <option value="RNU">RNU — Règlement National d'Urbanisme</option>
+              <option value="carte_communale">Carte communale</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Date d'approbation</label><input type="date" id="com-urba-date" onchange="saveCommuneNested('documents_urbanisme','date_approbation',this.value)" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="checkbox-row"><input type="checkbox" id="com-urba-revision" onchange="saveCommuneNested('documents_urbanisme','en_revision',this.checked)" /> En cours de révision</label>
+          </div>
+          <div></div>
+        </div>
+      </div>
+
+      <div class="form-divider"></div>
+      <div class="commune-section">
+        <p class="form-section-title">Délibération du Contrat Rural<span class="required-star">*</span></p>
+        <div class="form-row">
+          <div class="form-group"><label>Date de délibération<span class="required-star">*</span></label><input type="date" id="com-delib-date" onchange="saveCommuneField('date_deliberation_cor',this.value)" /></div>
+          <div class="form-group"><label>Numéro de délibération</label><input type="text" id="com-delib-num" placeholder="Ex : 2026-04-15-01" onchange="saveCommuneField('numero_deliberation_cor',this.value)" /></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Tab: Items -->
@@ -266,6 +427,77 @@
     <div id="emprunts-list"></div>
   </div>
 
+  <!-- Tab: Dossier CoR -->
+  <div id="tab-dossier" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📋 Checklist du dossier de candidature</span>
+        <div id="dossier-score-badge"></div>
+      </div>
+      <div class="table-wrap"><table class="checklist-table" id="dossier-checklist-table">
+        <thead><tr><th style="width:40%">Pièce</th><th style="width:8%">Statut</th><th style="width:20%">Source</th><th>Éléments manquants</th></tr></thead>
+        <tbody id="dossier-checklist-tbody"></tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">📜 Engagements du bénéficiaire</span></div>
+      <div id="dossier-engagements">
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-duree" onchange="saveEngagement('duree_3ans',this.checked)" />
+          <label for="eng-duree">Réalisation du programme dans un délai de <strong>3 ans</strong> à compter de l'approbation de la Région</label>
+        </div>
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-fonct" onchange="saveEngagement('frais_fonctionnement',this.checked)" />
+          <label for="eng-fonct">Prise en charge des <strong>frais de fonctionnement et d'entretien</strong> des équipements réalisés</label>
+        </div>
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-nc" onchange="saveEngagement('non_commencement',this.checked)" />
+          <label for="eng-nc"><strong>Non-commencement des travaux</strong> avant l'approbation du programme par la Région et le Département</label>
+        </div>
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-dest" onchange="saveEngagement('maintien_destination',this.checked)" />
+          <label for="eng-dest">Maintien de la <strong>destination des équipements pendant 10 ans</strong> après la date d'approbation</label>
+        </div>
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-mention" onchange="saveEngagement('mention_region',this.checked)" />
+          <label for="eng-mention">Mention <strong>Région Île-de-France + Département de l'Essonne</strong> (avec logos) sur toutes les communications relatives aux opérations</label>
+        </div>
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-ccpl" onchange="saveEngagement('courrier_ccpl',this.checked)" />
+          <label for="eng-ccpl">Courrier d'information transmis à la <strong>CCPL</strong> — Date :
+            <input type="date" id="eng-ccpl-date" class="engagement-date" style="margin-left:8px" onchange="saveEngagement('date_courrier_ccpl',this.value)" />
+          </label>
+        </div>
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-ddfip" onchange="saveEngagement('avis_ddfip',this.checked)" />
+          <label for="eng-ddfip">Avis <strong>DDFiP</strong> obtenu — Date :
+            <input type="date" id="eng-ddfip-date" class="engagement-date" style="margin-left:8px" onchange="saveEngagement('date_avis_ddfip',this.value)" />
+          </label>
+        </div>
+        <div class="engagement-row">
+          <input type="checkbox" id="eng-abf" onchange="saveEngagement('avis_abf',this.checked)" />
+          <label for="eng-abf">Avis <strong>ABF</strong> (Architecte des Bâtiments de France) — si applicable — Date :
+            <input type="date" id="eng-abf-date" class="engagement-date" style="margin-left:8px" onchange="saveEngagement('date_avis_abf',this.value)" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">📄 Génération du dossier</span></div>
+      <div class="generation-btns">
+        <button class="btn btn-primary" onclick="genererDossierPDF()">📄 Générer le dossier PDF</button>
+        <button class="btn btn-green" onclick="genererCourriers()">✉️ Générer les courriers (CCPL + DDFiP)</button>
+        <button class="btn btn-outline" onclick="exporterZIP()">📦 Exporter le dossier complet (ZIP)</button>
+      </div>
+      <div style="margin-top:12px" class="alert alert-info">
+        <b>ℹ Contenu du dossier PDF :</b> page de garde · présentation commune · engagements · programme des opérations · plan de financement · annexes.<br>
+        <b>Pièces à joindre manuellement :</b> plans de localisation, dossier photographique, devis, plans architecturaux, délibération.
+      </div>
+    </div>
+  </div>
+
   <!-- Tab: Élus -->
   <div id="tab-elus" class="tab-panel">
     <div id="elus-list" style="padding:10px 0">Chargement…</div>
@@ -306,83 +538,237 @@
 
 <!-- Modal: Item -->
 <div class="modal-overlay" id="modal-item">
-  <div class="modal">
+  <div class="modal modal-large">
     <div class="modal-header">
-      <span class="modal-title" id="item-modal-title">Ajouter un item</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="modal-title" id="item-modal-title">Ajouter un item</span>
+        <span id="item-completude-badge" class="completude-item-badge ci-insuffisant" style="display:none"></span>
+      </div>
       <button class="modal-close" onclick="closeModal('modal-item')">✕</button>
     </div>
     <input type="hidden" id="edit-item-id" />
-    <div class="form-row">
-      <div class="form-group"><label>Catégorie</label>
-        <select id="f-cat">
-          <option>Routes</option><option>Éclairage</option><option>Mairie divers</option>
-          <option>Cour Oasis</option><option>École bâtiment</option><option>Biodiversité</option>
-          <option>Chemin cyclable</option><option>Parc de loisirs</option><option>MAM</option>
-          <option>Salle polyvalente</option><option>Autre</option>
-        </select>
-      </div>
-    </div>
-    <div class="form-row full">
-      <div class="form-group"><label>Description de l'item</label><input type="text" id="f-item" placeholder="Ex : Rue de l'Exemple" /></div>
-    </div>
-    <div class="form-row">
-      <div class="form-group"><label>Coût total HT (€)</label><input type="number" id="f-cout" min="0" step="500" oninput="updateSubvPreview()" /></div>
-      <div class="form-group"><label>Statut</label>
-        <select id="f-statut">
-          <option value="à valider">⏳ À valider</option>
-          <option value="validé">✓ Validé</option>
-          <option value="en cours">▶ En cours</option>
-          <option value="réalisé">✅ Réalisé</option>
-        </select>
-      </div>
-    </div>
-    <div class="form-divider"></div>
-    <div class="form-row">
-      <div class="form-group"><label>Année de la dépense</label>
-        <select id="f-annee-dep" data-years onchange="onAnneDepChange()"></select>
-      </div>
-    </div>
-    <div class="form-divider"></div>
-    <p class="form-section-title">Éligibilité</p>
-    <div class="form-row full">
-      <div class="form-group">
-        <label>Rattachement Contrat Rural</label>
-        <div class="contrat-radio-group" id="contrat-radios"></div>
-        <div id="contrat-year-warning" style="display:none;background:#fef9c3;color:#854d0e;border:1px solid #fde68a;border-radius:4px;padding:6px 10px;margin-top:4px;font-size:0.78rem"></div>
-      </div>
-    </div>
-    <div class="form-row" style="align-items:center;margin-top:6px">
-      <div class="form-group">
-        <label class="checkbox-row"><input type="checkbox" id="f-fctva" checked /> Éligible FCTVA</label>
-      </div>
-      <div></div>
-    </div>
-    <div id="cor-details" style="display:none">
-      <div id="subv-preview" class="subv-preview"></div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Année de versement subvention CoR
-            <span style="font-weight:400;font-size:0.78rem;margin-left:8px">
-              <input type="checkbox" id="f-subv-override" onchange="onSubvOverrideChange()" style="margin-right:3px;vertical-align:middle">personnaliser
-            </span>
-          </label>
-          <select id="f-annee-subv" data-years disabled style="opacity:0.6"></select>
+
+    <!-- Section 1 : Identification -->
+    <details class="item-section" open>
+      <summary>📋 Identification</summary>
+      <div class="item-section-body">
+        <div class="form-row">
+          <div class="form-group"><label>Catégorie</label>
+            <select id="f-cat">
+              <option>Routes</option><option>Éclairage</option><option>Mairie divers</option>
+              <option>Cour Oasis</option><option>École bâtiment</option><option>Biodiversité</option>
+              <option>Chemin cyclable</option><option>Parc de loisirs</option><option>MAM</option>
+              <option>Salle polyvalente</option><option>Autre</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Statut</label>
+            <select id="f-statut">
+              <option value="à valider">⏳ À valider</option>
+              <option value="validé">✓ Validé</option>
+              <option value="en cours">▶ En cours</option>
+              <option value="réalisé">✅ Réalisé</option>
+            </select>
+          </div>
         </div>
-        <div class="form-group"><label>% acompte à notification</label>
-          <input type="number" id="f-acompte-pct" min="0" max="100" value="0" step="5" oninput="onAcompteChange()" />
+        <div class="form-row full">
+          <div class="form-group"><label>Description de l'item<span class="required-star">*</span></label><input type="text" id="f-item" placeholder="Ex : Rue de l'Exemple" /></div>
         </div>
       </div>
-      <div id="acompte-row" class="form-row" style="display:none">
-        <div class="form-group"><label>Année versement acompte</label>
-          <select id="f-annee-acompte" data-years></select>
+    </details>
+
+    <!-- Section 2 : Budget et financement -->
+    <details class="item-section" open>
+      <summary>💰 Budget et financement</summary>
+      <div class="item-section-body">
+        <div class="form-row">
+          <div class="form-group"><label>Coût total HT (€)<span class="required-star">*</span></label><input type="number" id="f-cout" min="0" step="500" oninput="updateSubvPreview()" /></div>
+          <div class="form-group"><label>Année de la dépense</label>
+            <select id="f-annee-dep" data-years onchange="onAnneDepChange()"></select>
+          </div>
         </div>
-        <div></div>
+        <div class="form-row full">
+          <div class="form-group">
+            <label>Rattachement Contrat Rural</label>
+            <div class="contrat-radio-group" id="contrat-radios"></div>
+            <div id="contrat-year-warning" style="display:none;background:#fef9c3;color:#854d0e;border:1px solid #fde68a;border-radius:4px;padding:6px 10px;margin-top:4px;font-size:0.78rem"></div>
+          </div>
+        </div>
+        <div class="form-row" style="align-items:center;margin-top:4px">
+          <div class="form-group">
+            <label class="checkbox-row"><input type="checkbox" id="f-fctva" checked /> Éligible FCTVA</label>
+          </div>
+          <div></div>
+        </div>
+        <div id="cor-details" style="display:none">
+          <div id="subv-preview" class="subv-preview"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Année de versement subvention CoR
+                <span style="font-weight:400;font-size:0.78rem;margin-left:8px">
+                  <input type="checkbox" id="f-subv-override" onchange="onSubvOverrideChange()" style="margin-right:3px;vertical-align:middle">personnaliser
+                </span>
+              </label>
+              <select id="f-annee-subv" data-years disabled style="opacity:0.6"></select>
+            </div>
+            <div class="form-group"><label>% acompte à notification</label>
+              <input type="number" id="f-acompte-pct" min="0" max="100" value="0" step="5" oninput="onAcompteChange()" />
+            </div>
+          </div>
+          <div id="acompte-row" class="form-row" style="display:none">
+            <div class="form-group"><label>Année versement acompte</label>
+              <select id="f-annee-acompte" data-years></select>
+            </div>
+            <div></div>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="form-divider"></div>
-    <div class="form-row full">
-      <div class="form-group"><label>Notes</label><textarea id="f-notes" placeholder="Informations complémentaires..."></textarea></div>
-    </div>
+    </details>
+
+    <!-- Section 3 : Description technique -->
+    <details class="item-section">
+      <summary>📐 Description technique</summary>
+      <div class="item-section-body">
+        <div class="form-row full">
+          <div class="form-group"><label>Description technique<span class="required-star">*</span></label>
+            <textarea id="f-desc-tech" rows="3" placeholder="Nature des travaux, matériaux, procédés techniques…"></textarea>
+          </div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group"><label>Objectifs et besoins</label>
+            <textarea id="f-objectifs" rows="2" placeholder="Pourquoi cette opération est-elle nécessaire ?"></textarea>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Insertion paysagère / urbanisme</label>
+            <textarea id="f-insertion" rows="2" placeholder="Intégration dans le cadre bâti, respect du PLU…"></textarea>
+          </div>
+          <div class="form-group"><label>Niveau d'études atteint</label>
+            <select id="f-niveau-etudes">
+              <option value="">Non précisé</option>
+              <option value="esquisse">Esquisse</option>
+              <option value="APS">APS — Avant-Projet Sommaire</option>
+              <option value="APD">APD — Avant-Projet Définitif</option>
+              <option value="PRO">PRO — Projet</option>
+              <option value="DCE">DCE — Dossier de Consultation des Entreprises</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Section 4 : Performance énergétique -->
+    <details class="item-section">
+      <summary>⚡ Performance énergétique (bâtiment)</summary>
+      <div class="item-section-body">
+        <div class="form-row">
+          <div class="form-group"><label>Niveau visé (ex : RE2020, BBC…)</label><input type="text" id="f-pe-niveau" placeholder="Ex : RE2020" /></div>
+          <div class="form-group"><label>Isolation</label><input type="text" id="f-pe-isolation" placeholder="Ex : ITE, combles R=7…" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Chauffage</label><input type="text" id="f-pe-chauffage" placeholder="Ex : PAC air/eau, granulés…" /></div>
+          <div class="form-group"><label>Énergies renouvelables</label><input type="text" id="f-pe-enr" placeholder="Ex : panneaux PV, solaire thermique…" /></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Section 5 : Accès et abords -->
+    <details class="item-section">
+      <summary>🚗 Accès et abords (nouvel équipement)</summary>
+      <div class="item-section-body">
+        <div class="form-row full">
+          <div class="form-group"><label>Description des accès et abords</label>
+            <textarea id="f-acces" rows="3" placeholder="Stationnement, cheminements piétons, accès PMR, espaces verts…"></textarea>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Section 6 : Échéancier détaillé -->
+    <details class="item-section">
+      <summary>📅 Échéancier détaillé<span class="required-star">*</span></summary>
+      <div class="item-section-body">
+        <table class="echeancier-table">
+          <thead><tr><th style="width:30%">Phase</th><th style="width:22%">Début (mm/aaaa)</th><th style="width:22%">Fin (mm/aaaa)</th><th style="width:20%">Montant HT (€)</th><th style="width:6%"></th></tr></thead>
+          <tbody id="echeancier-tbody"></tbody>
+        </table>
+        <button class="btn btn-outline btn-sm" onclick="addEcheancierRow()" style="margin-top:6px">+ Ajouter une phase</button>
+        <div id="echeancier-warn" class="echeancier-warn" style="display:none"></div>
+      </div>
+    </details>
+
+    <!-- Section 7 : Coûts de fonctionnement -->
+    <details class="item-section">
+      <summary>⚙ Coûts de fonctionnement<span class="required-star">*</span></summary>
+      <div class="item-section-body">
+        <div class="form-row">
+          <div class="form-group"><label>Coût annuel de fonctionnement estimé (€)<span class="required-star">*</span></label>
+            <input type="number" id="f-cout-fonct" min="0" step="100" placeholder="0" />
+          </div>
+          <div></div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group"><label>Détail des coûts de fonctionnement</label>
+            <textarea id="f-detail-fonct" rows="2" placeholder="Personnel, énergie, entretien, assurance…"></textarea>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Section 8 : Localisation -->
+    <details class="item-section">
+      <summary>📍 Localisation<span class="required-star">*</span></summary>
+      <div class="item-section-body">
+        <div class="form-row full">
+          <div class="form-group"><label>Adresse ou lieu-dit<span class="required-star">*</span></label>
+            <input type="text" id="f-loc-adresse" placeholder="Ex : Rue de l'Exemple, Courson-Monteloup" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Référence cadastrale (section + parcelle)</label>
+            <input type="text" id="f-loc-parcelle" placeholder="Ex : AB 0045" />
+          </div>
+          <div></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Latitude (décimal)</label><input type="number" id="f-loc-lat" step="0.000001" placeholder="Ex : 48.5864" /></div>
+          <div class="form-group"><label>Longitude (décimal)</label><input type="number" id="f-loc-lon" step="0.000001" placeholder="Ex : 2.0722" /></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Section 9 : Contexte réglementaire -->
+    <details class="item-section">
+      <summary>⚖ Contexte réglementaire</summary>
+      <div class="item-section-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="checkbox-row"><input type="checkbox" id="f-abf" /> Périmètre ABF (Architecte des Bâtiments de France)</label>
+          </div>
+          <div class="form-group"><label>Zone protégée (si applicable)</label>
+            <input type="text" id="f-zone-protegee" placeholder="Ex : ZPPAUP, site classé…" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Date du 1er contrat prestataire</label>
+            <input type="date" id="f-date-prest" />
+          </div>
+          <div class="form-group">
+            <label class="checkbox-row" style="margin-top:22px"><input type="checkbox" id="f-travaux-demarres" /> Travaux déjà démarrés</label>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Section 10 : Notes -->
+    <details class="item-section">
+      <summary>📝 Notes</summary>
+      <div class="item-section-body">
+        <div class="form-row full">
+          <div class="form-group"><textarea id="f-notes" rows="3" placeholder="Informations complémentaires…"></textarea></div>
+        </div>
+      </div>
+    </details>
+
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('modal-item')">Annuler</button>
       <button class="btn btn-primary" onclick="saveItem()">✓ Enregistrer</button>
@@ -462,6 +848,30 @@
 const ANNEES = [2026,2027,2028,2029,2030,2031,2032,2033];
 const COULEUR_HORS_COR = "#9ca3af";
 
+/* ===== ZONE COMMUNE ===== */
+const DEFAULT_COMMUNE = {
+  nom:"Courson-Monteloup", code_postal:"91680", code_insee:"91186",
+  departement:"Essonne", region:"Île-de-France",
+  epci:"Communauté de Communes du Pays de Limours",
+  population:0, superficie_km2:0,
+  presentation_generale:"", contexte_territorial:"", enjeux_strategiques:"",
+  documents_urbanisme:{type:"",date_approbation:"",en_revision:false},
+  maire:{nom:"",prenom:"",courriel:"",telephone:""},
+  adresse_mairie:{voie:"",cp:"",ville:"Courson-Monteloup"},
+  date_deliberation_cor:"", numero_deliberation_cor:""
+};
+
+/* ===== ZONE ITEM ENRICHI ===== */
+const DEFAULT_ITEM_FIELDS = {
+  description_technique:"", objectifs_besoins:"", insertion_paysage_urbanisme:"",
+  performance_energetique:{niveau_vise:"",isolation:"",chauffage:"",enr:""},
+  acces_abords:"", niveau_etudes:"", echeancier_phases:[],
+  cout_fonctionnement_annuel:0, detail_fonctionnement:"",
+  localisation:{adresse:"",parcelle_cadastrale:"",latitude:null,longitude:null},
+  contexte_abf:false, zone_protegee:"", pieces_jointes:[],
+  date_premier_contrat_prestataire:"", travaux_demarres:false
+};
+
 const INIT_ITEMS = [
   // Exemples fictifs : les vraies données sont en base, jamais dans le code.
   {id:"i01",categorie:"Routes",item:"Exemple : réfection de voirie",cout_ht:10000,annee_depense:2027,contrat_id:"cor1",annee_subvention_cor:"2028",acompte_pct:0,annee_acompte:null,fctva:true,statut:"à valider",notes:""},
@@ -470,9 +880,10 @@ const INIT_ITEMS = [
 ];
 
 let state = {
-  version:"2.0",
+  version:"3.0",
+  commune:JSON.parse(JSON.stringify(DEFAULT_COMMUNE)),
   contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70}],
-  parametres:{taux_fctva:0.16404,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0]))},
+  parametres:{taux_fctva:0.16404,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0])),engagements:{}},
   items:JSON.parse(JSON.stringify(INIT_ITEMS)),
   emprunts:[{id:"ia9r4sk",nom:"Exemple de prêt",montant:100000,annee_souscription:2027,mois_souscription:1,duree_ans:10,taux:3,type:"annuites_constantes"}],
   virement_fonctionnement:{2026:0,2027:0,2028:0,2029:0,2030:0,2031:0,2032:0,2033:0},
@@ -549,46 +960,54 @@ function migrateState(loaded){
     delete loaded.parametres.plafond_cor;
     delete loaded.parametres.taux_cor;
   }
-  // 3. Migrer items
-  loaded.items=migrateItems(loaded.items);
+  // 3. Migrer items (ancien format + enrichissement v3)
+  loaded.items=migrateItems(loaded.items).map(it=>({...DEFAULT_ITEM_FIELDS,...it}));
   // 4. Étendre à 2033
   if(!loaded.parametres)loaded.parametres={};
   if(!loaded.parametres.dette_existante)loaded.parametres.dette_existante={};
+  if(!loaded.parametres.engagements)loaded.parametres.engagements={};
   if(!loaded.virement_fonctionnement)loaded.virement_fonctionnement={};
   ANNEES.forEach(a=>{
     if(!(a in loaded.parametres.dette_existante))loaded.parametres.dette_existante[a]=0;
     if(!(a in loaded.virement_fonctionnement))loaded.virement_fonctionnement[a]=0;
   });
+  // 5. Migration v3 : commune
+  if(!loaded.commune)loaded.commune=JSON.parse(JSON.stringify(DEFAULT_COMMUNE));
+  else{
+    loaded.commune={...JSON.parse(JSON.stringify(DEFAULT_COMMUNE)),...loaded.commune};
+    if(!loaded.commune.maire)loaded.commune.maire={...DEFAULT_COMMUNE.maire};
+    else loaded.commune.maire={...DEFAULT_COMMUNE.maire,...loaded.commune.maire};
+    if(!loaded.commune.adresse_mairie)loaded.commune.adresse_mairie={...DEFAULT_COMMUNE.adresse_mairie};
+    else loaded.commune.adresse_mairie={...DEFAULT_COMMUNE.adresse_mairie,...loaded.commune.adresse_mairie};
+    if(!loaded.commune.documents_urbanisme)loaded.commune.documents_urbanisme={...DEFAULT_COMMUNE.documents_urbanisme};
+    else loaded.commune.documents_urbanisme={...DEFAULT_COMMUNE.documents_urbanisme,...loaded.commune.documents_urbanisme};
+  }
   return loaded;
+}
+
+function applyMigrated(migrated){
+  state.commune=migrated.commune||state.commune;
+  state.contrats=migrated.contrats;
+  state.parametres={...state.parametres,...migrated.parametres};
+  state.items=migrated.items;
+  state.emprunts=migrated.emprunts||[];
+  state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
+  if(migrated.ui)state.ui={...state.ui,...migrated.ui};
 }
 
 async function loadState(){
   // 1. Essayer le serveur en priorité
   const serverData=await loadFromServer();
   if(serverData && serverData.items && serverData.parametres){
-    const migrated=migrateState(serverData);
-    state.contrats=migrated.contrats;
-    state.parametres={...state.parametres,...migrated.parametres};
-    state.items=migrated.items;
-    state.emprunts=migrated.emprunts||[];
-    state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
-    if(migrated.ui)state.ui={...state.ui,...migrated.ui};
+    applyMigrated(migrateState(serverData));
     try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}catch(e){}
     return;
   }
   // 2. Fallback localStorage
   const saved=localStorage.getItem("contrat_rural_state");
   if(saved){
-    try{
-      const data=JSON.parse(saved);
-      const migrated=migrateState(data);
-      state.contrats=migrated.contrats;
-      state.parametres={...state.parametres,...migrated.parametres};
-      state.items=migrated.items;
-      state.emprunts=migrated.emprunts||[];
-      state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
-      if(migrated.ui)state.ui={...state.ui,...migrated.ui};
-    }catch(err){console.warn("Erreur chargement local:",err);}
+    try{applyMigrated(migrateState(JSON.parse(saved)));}
+    catch(err){console.warn("Erreur chargement local:",err);}
   }
 }
 
@@ -806,7 +1225,7 @@ function renderItemsTab(){
   if(itemSort.col)items=[...items].sort((a,b)=>{const va=sortKey(a),vb=sortKey(b);return va<vb?-itemSort.dir:va>vb?itemSort.dir:0;});
 
   const th=(label,col,cls)=>{const sorted=itemSort.col===col;const icon=sorted?(itemSort.dir===1?'↑':'↓'):'↕';return`<th class="${cls||''}${col?' sortable-th'+(sorted?' sorted':''):''}" ${col?`onclick="sortCol('${col}')"`:''}>${label}${col?`<span class="sort-icon">${icon}</span>`:''}</th>`;};
-  document.getElementById("items-thead-tr").innerHTML=th('Catégorie','cat')+th('Item','item')+th('Coût HT','cout','amount')+th('Année','annee_dep')+th('Contrat','cor')+th('Subv. CoR','subv','amount')+th('Année subv.','annee_subv')+th('FCTVA','fctva','amount')+th('Statut','statut')+th('Actions',null);
+  document.getElementById("items-thead-tr").innerHTML=th('Catégorie','cat')+th('Item','item')+th('Coût HT','cout','amount')+th('Année','annee_dep')+th('Contrat','cor')+th('Subv. CoR','subv','amount')+th('Année subv.','annee_subv')+th('FCTVA','fctva','amount')+th('Statut','statut')+th('Dossier',null)+th('Actions',null);
 
   const statLabel=s=>s==="à valider"?"⏳ à valider":s==="validé"?"✓ validé":s==="en cours"?"▶ en cours":"✅ réalisé";
   const statCls=s=>s==="validé"?"statut-valide":s==="en cours"?"statut-cours":s==="réalisé"?"statut-realise":"statut-avalidier";
@@ -819,6 +1238,7 @@ function renderItemsTab(){
     return`<span class="contrat-badge" style="background:${c.couleur}22;color:${c.couleur}">${c.nom}</span>${warn}`;
   };
 
+  const dossierBadge=it=>{const c=calcItemCompletude(it);return c.niveau==="complet"?`<span title="Dossier complet (${c.pct}%)">🟢</span>`:c.niveau==="partiel"?`<span title="Dossier partiel (${c.pct}%)">🟡</span>`:`<span title="Dossier insuffisant (${c.pct}%)">🔴</span>`;};
   document.getElementById("items-tbody").innerHTML=
     items.map(it=>`<tr>
       <td>${it.categorie}</td>
@@ -830,6 +1250,7 @@ function renderItemsTab(){
       <td style="text-align:center;font-size:0.78rem">${it.contrat_id?it.annee_subvention_cor:"—"}</td>
       <td class="amount">${it.fctva?fmt(Math.round(fctvaItem(it))):"—"}</td>
       <td><span class="statut-badge ${statCls(it.statut)}">${statLabel(it.statut)}</span></td>
+      <td style="text-align:center;font-size:1rem">${dossierBadge(it)}</td>
       <td><div class="action-btns">
         <button class="btn btn-outline btn-sm" onclick="openItemModal('${it.id}')">✏</button>
         <button class="btn btn-danger btn-sm" onclick="delItem('${it.id}')">🗑</button>
@@ -1084,6 +1505,8 @@ function openItemModal(id){
   document.getElementById("item-modal-title").textContent=isNew?"Ajouter un item":"Modifier l'item";
   document.getElementById("edit-item-id").value=isNew?"":id;
   const it=isNew?null:state.items.find(i=>i.id===id);
+
+  // Champs existants
   document.getElementById("f-cat").value=it?it.categorie:"Routes";
   document.getElementById("f-item").value=it?it.item:"";
   document.getElementById("f-cout").value=it?it.cout_ht:"";
@@ -1124,6 +1547,43 @@ function openItemModal(id){
     document.getElementById("f-annee-subv").value=it.annee_subvention_cor;
   }
   document.getElementById("f-annee-acompte").value=it&&it.annee_acompte?it.annee_acompte:"2026";
+
+  // Nouveaux champs v3
+  document.getElementById("f-desc-tech").value=it?.description_technique||"";
+  document.getElementById("f-objectifs").value=it?.objectifs_besoins||"";
+  document.getElementById("f-insertion").value=it?.insertion_paysage_urbanisme||"";
+  document.getElementById("f-niveau-etudes").value=it?.niveau_etudes||"";
+  const pe=it?.performance_energetique||{};
+  document.getElementById("f-pe-niveau").value=pe.niveau_vise||"";
+  document.getElementById("f-pe-isolation").value=pe.isolation||"";
+  document.getElementById("f-pe-chauffage").value=pe.chauffage||"";
+  document.getElementById("f-pe-enr").value=pe.enr||"";
+  document.getElementById("f-acces").value=it?.acces_abords||"";
+  document.getElementById("f-cout-fonct").value=it?.cout_fonctionnement_annuel||0;
+  document.getElementById("f-detail-fonct").value=it?.detail_fonctionnement||"";
+  const loc=it?.localisation||{};
+  document.getElementById("f-loc-adresse").value=loc.adresse||"";
+  document.getElementById("f-loc-parcelle").value=loc.parcelle_cadastrale||"";
+  document.getElementById("f-loc-lat").value=loc.latitude||"";
+  document.getElementById("f-loc-lon").value=loc.longitude||"";
+  document.getElementById("f-abf").checked=it?.contexte_abf||false;
+  document.getElementById("f-zone-protegee").value=it?.zone_protegee||"";
+  document.getElementById("f-date-prest").value=it?.date_premier_contrat_prestataire||"";
+  document.getElementById("f-travaux-demarres").checked=it?.travaux_demarres||false;
+
+  // Échéancier
+  renderEcheancierTable(it?.echeancier_phases||[]);
+
+  // Badge complétude
+  if(!isNew&&it){
+    const c=calcItemCompletude(it);
+    const badge=document.getElementById("item-completude-badge");
+    badge.style.display="inline-block";
+    badge.className="completude-item-badge "+(c.niveau==="complet"?"ci-complet":c.niveau==="partiel"?"ci-partiel":"ci-insuffisant");
+    badge.textContent=c.niveau==="complet"?"🟢 Complet":c.niveau==="partiel"?"🟡 Partiel":"🔴 Insuffisant";
+  } else {
+    document.getElementById("item-completude-badge").style.display="none";
+  }
 
   onContratChange();onAcompteChange();
   openModal("modal-item");
@@ -1185,7 +1645,12 @@ function saveItem(){
   const cout=parseFloat(document.getElementById("f-cout").value)||0;
   const contratId=document.querySelector('input[name="f-contrat"]:checked')?.value||"";
   const ap=parseFloat(document.getElementById("f-acompte-pct").value)||0;
+  // Partir de l'existant pour ne pas écraser les champs non affichés
+  const existing=id?state.items.find(x=>x.id===id):null;
   const it={
+    ...DEFAULT_ITEM_FIELDS,
+    ...(existing||{}),
+    // Champs core
     id:id||uid(),
     categorie:document.getElementById("f-cat").value,
     item:document.getElementById("f-item").value.trim(),
@@ -1197,7 +1662,32 @@ function saveItem(){
     annee_acompte:ap>0?document.getElementById("f-annee-acompte").value:null,
     fctva:document.getElementById("f-fctva").checked,
     statut:document.getElementById("f-statut").value,
-    notes:document.getElementById("f-notes").value.trim()
+    notes:document.getElementById("f-notes").value.trim(),
+    // Nouveaux champs v3
+    description_technique:document.getElementById("f-desc-tech").value.trim(),
+    objectifs_besoins:document.getElementById("f-objectifs").value.trim(),
+    insertion_paysage_urbanisme:document.getElementById("f-insertion").value.trim(),
+    niveau_etudes:document.getElementById("f-niveau-etudes").value,
+    performance_energetique:{
+      niveau_vise:document.getElementById("f-pe-niveau").value.trim(),
+      isolation:document.getElementById("f-pe-isolation").value.trim(),
+      chauffage:document.getElementById("f-pe-chauffage").value.trim(),
+      enr:document.getElementById("f-pe-enr").value.trim()
+    },
+    acces_abords:document.getElementById("f-acces").value.trim(),
+    echeancier_phases:getEcheancierPhases(),
+    cout_fonctionnement_annuel:parseFloat(document.getElementById("f-cout-fonct").value)||0,
+    detail_fonctionnement:document.getElementById("f-detail-fonct").value.trim(),
+    localisation:{
+      adresse:document.getElementById("f-loc-adresse").value.trim(),
+      parcelle_cadastrale:document.getElementById("f-loc-parcelle").value.trim(),
+      latitude:parseFloat(document.getElementById("f-loc-lat").value)||null,
+      longitude:parseFloat(document.getElementById("f-loc-lon").value)||null
+    },
+    contexte_abf:document.getElementById("f-abf").checked,
+    zone_protegee:document.getElementById("f-zone-protegee").value.trim(),
+    date_premier_contrat_prestataire:document.getElementById("f-date-prest").value,
+    travaux_demarres:document.getElementById("f-travaux-demarres").checked
   };
   if(!it.item){alert("Veuillez saisir une description.");return;}
   if(id){const i=state.items.findIndex(x=>x.id===id);if(i>=0)state.items[i]=it;}
@@ -1293,6 +1783,8 @@ function switchTab(name,btn){
   if(name==="charts")renderChartsTab();
   if(name==="contrats")renderContratsTab();
   if(name==="elus")renderElusTab();
+  if(name==="commune")renderCommuneTab();
+  if(name==="dossier")renderDossierTab();
 }
 
 async function renderElusTab(){
@@ -1341,13 +1833,7 @@ async function dupliquerFichier(fromUser){
     if(!resp.ok)throw new Error('HTTP '+resp.status);
     const serverData=await loadFromServer();
     if(serverData&&serverData.items&&serverData.parametres){
-      const migrated=migrateState(serverData);
-      state.contrats=migrated.contrats;
-      state.parametres={...state.parametres,...migrated.parametres};
-      state.items=migrated.items;
-      state.emprunts=migrated.emprunts||[];
-      state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
-      if(migrated.ui)state.ui={...state.ui,...migrated.ui};
+      applyMigrated(migrateState(serverData));
       saveState();renderAll();
       alert(`Fichier de "${label}" chargé ✓`);
     }
@@ -1369,16 +1855,485 @@ function importJSON(ev){
     try{
       const d=JSON.parse(e.target.result);
       if(!d.items||!d.parametres)throw new Error("Format invalide");
-      const migrated=migrateState(d);
-      state.contrats=migrated.contrats;
-      state.parametres={...state.parametres,...migrated.parametres};
-      state.items=migrated.items;
-      state.emprunts=migrated.emprunts||[];
-      state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
+      applyMigrated(migrateState(d));
       renderAll();saveState();alert("Fichier chargé ✓");
     }catch(err){alert("Erreur: "+err.message);}
   };
   r.readAsText(file);ev.target.value="";
+}
+
+/* ===== ZONE COMMUNE ===== */
+function renderCommuneTab(){
+  const c=state.commune;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v||"";};
+  const setChk=(id,v)=>{const el=document.getElementById(id);if(el)el.checked=!!v;};
+  set("com-nom",c.nom);set("com-cp",c.code_postal);set("com-insee",c.code_insee);
+  set("com-epci",c.epci);set("com-dept",c.departement);set("com-region",c.region);
+  const popEl=document.getElementById("com-pop");if(popEl)popEl.value=c.population||0;
+  const supEl=document.getElementById("com-superficie");if(supEl)supEl.value=c.superficie_km2||0;
+  set("com-maire-prenom",c.maire?.prenom);set("com-maire-nom",c.maire?.nom);
+  set("com-maire-email",c.maire?.courriel);set("com-maire-tel",c.maire?.telephone);
+  set("com-addr-voie",c.adresse_mairie?.voie);set("com-addr-cp",c.adresse_mairie?.cp);
+  set("com-presentation",c.presentation_generale);set("com-contexte",c.contexte_territorial);
+  set("com-enjeux",c.enjeux_strategiques);
+  set("com-urba-type",c.documents_urbanisme?.type);set("com-urba-date",c.documents_urbanisme?.date_approbation);
+  setChk("com-urba-revision",c.documents_urbanisme?.en_revision);
+  set("com-delib-date",c.date_deliberation_cor);set("com-delib-num",c.numero_deliberation_cor);
+  updateCommuneCompletude();
+}
+
+function saveCommuneField(key,val){state.commune[key]=val;updateCommuneCompletude();saveState();}
+
+function saveCommuneNested(obj,key,val){
+  if(!state.commune[obj])state.commune[obj]={};
+  state.commune[obj][key]=val;
+  updateCommuneCompletude();saveState();
+}
+
+function calcCommuneCompletude(){
+  const c=state.commune;
+  const requis=[
+    c.nom,c.code_postal,c.epci,c.population>0,
+    c.maire?.nom,c.presentation_generale,c.date_deliberation_cor
+  ];
+  const remplis=requis.filter(Boolean).length;
+  return Math.round(remplis/requis.length*100);
+}
+
+function updateCommuneCompletude(){
+  const pct=calcCommuneCompletude();
+  const fill=document.getElementById("commune-completude-fill");
+  const badge=document.getElementById("commune-completude-badge");
+  if(!fill||!badge)return;
+  fill.style.width=pct+"%";
+  const color=pct>=80?"#2e7d32":pct>=40?"#e65100":"#dc2626";
+  fill.style.background=color;
+  const cls=pct>=80?"completude-ok":pct>=40?"completude-partiel":"completude-ko";
+  badge.className="completude-badge "+cls;
+  badge.textContent=pct+"% rempli";
+}
+
+/* ===== ZONE ITEM ENRICHI ===== */
+function calcItemCompletude(item){
+  const champs=[
+    item.item?.trim(),
+    item.cout_ht>0,
+    item.description_technique?.trim(),
+    item.echeancier_phases?.length>0,
+    item.cout_fonctionnement_annuel>=0&&item.cout_fonctionnement_annuel!==undefined,
+    item.localisation?.adresse?.trim()
+  ];
+  const remplis=champs.filter(Boolean).length;
+  const pct=Math.round(remplis/champs.length*100);
+  const niveau=pct===100?"complet":pct>=50?"partiel":"insuffisant";
+  return{niveau,pct};
+}
+
+const PHASES_LABELS=["Études","APS","APD","PRO","DCE","Travaux","Réception"];
+
+function renderEcheancierTable(phases){
+  const tbody=document.getElementById("echeancier-tbody");
+  if(!tbody)return;
+  if(!phases||!phases.length){tbody.innerHTML="";return;}
+  tbody.innerHTML=phases.map((ph,i)=>`<tr>
+    <td><select onchange="checkEcheancierBalance()">${PHASES_LABELS.map(l=>`<option${l===ph.label?" selected":""}>${l}</option>`).join("")}</select></td>
+    <td><input type="text" value="${ph.debut||""}" placeholder="mm/aaaa" style="width:90px" /></td>
+    <td><input type="text" value="${ph.fin||""}" placeholder="mm/aaaa" style="width:90px" /></td>
+    <td><input type="number" value="${ph.montant||0}" min="0" step="100" oninput="checkEcheancierBalance()" /></td>
+    <td><button class="btn btn-danger btn-sm" onclick="removeEcheancierRow(this)">✕</button></td>
+  </tr>`).join("");
+}
+
+function addEcheancierRow(){
+  const tbody=document.getElementById("echeancier-tbody");
+  const tr=document.createElement("tr");
+  tr.innerHTML=`
+    <td><select onchange="checkEcheancierBalance()">${PHASES_LABELS.map(l=>`<option>${l}</option>`).join("")}</select></td>
+    <td><input type="text" placeholder="mm/aaaa" style="width:90px" /></td>
+    <td><input type="text" placeholder="mm/aaaa" style="width:90px" /></td>
+    <td><input type="number" value="0" min="0" step="100" oninput="checkEcheancierBalance()" /></td>
+    <td><button class="btn btn-danger btn-sm" onclick="removeEcheancierRow(this)">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+
+function removeEcheancierRow(btn){btn.closest("tr").remove();checkEcheancierBalance();}
+
+function getEcheancierPhases(){
+  const rows=document.querySelectorAll("#echeancier-tbody tr");
+  return Array.from(rows).map(tr=>{
+    const cells=tr.querySelectorAll("td");
+    return{
+      label:cells[0].querySelector("select").value,
+      debut:cells[1].querySelector("input").value.trim(),
+      fin:cells[2].querySelector("input").value.trim(),
+      montant:parseFloat(cells[3].querySelector("input").value)||0
+    };
+  });
+}
+
+function checkEcheancierBalance(){
+  const phases=getEcheancierPhases();
+  const total=phases.reduce((s,p)=>s+p.montant,0);
+  const cout=parseFloat(document.getElementById("f-cout").value)||0;
+  const warn=document.getElementById("echeancier-warn");
+  if(!warn)return;
+  if(phases.length>0&&cout>0&&Math.abs(total-cout)/cout>0.05){
+    warn.style.display="block";
+    warn.textContent=`⚠ Somme des phases (${fmt(Math.round(total))}) ≠ coût total (${fmt(cout)}) — écart > 5%`;
+  } else {warn.style.display="none";}
+}
+
+/* ===== ZONE DOSSIER CoR ===== */
+function saveEngagement(key,val){
+  if(!state.parametres.engagements)state.parametres.engagements={};
+  state.parametres.engagements[key]=val;
+  saveState();
+  if(document.getElementById("tab-dossier").classList.contains("active"))renderDossierTab();
+}
+
+function renderDossierTab(){
+  // Remplir les checkboxes engagements
+  const eng=state.parametres.engagements||{};
+  const chks=[
+    ["eng-duree","duree_3ans"],["eng-fonct","frais_fonctionnement"],
+    ["eng-nc","non_commencement"],["eng-dest","maintien_destination"],
+    ["eng-mention","mention_region"],["eng-ccpl","courrier_ccpl"],
+    ["eng-ddfip","avis_ddfip"],["eng-abf","avis_abf"]
+  ];
+  chks.forEach(([elId,key])=>{const el=document.getElementById(elId);if(el)el.checked=!!eng[key];});
+  const dates=[["eng-ccpl-date","date_courrier_ccpl"],["eng-ddfip-date","date_avis_ddfip"],["eng-abf-date","date_avis_abf"]];
+  dates.forEach(([elId,key])=>{const el=document.getElementById(elId);if(el)el.value=eng[key]||"";});
+
+  // Checklist
+  const items=calcChecklist();
+  const ok=items.filter(i=>i.statut==="ok").length;
+  const total=items.length;
+  const pct=Math.round(ok/total*100);
+  const badge=document.getElementById("dossier-score-badge");
+  if(badge){
+    const cls=pct>=80?"dossier-score-ok":pct>=50?"dossier-score-warn":"dossier-score-ko";
+    badge.innerHTML=`<span class="dossier-score ${cls}">${ok}/${total}</span> <span style="font-size:.8rem;color:#888">pièces prêtes</span>`;
+  }
+  const tbody=document.getElementById("dossier-checklist-tbody");
+  if(tbody){
+    tbody.innerHTML=items.map(it=>{
+      const icon=it.statut==="ok"?`<span class="statut-ok">✅</span>`:it.statut==="warn"?`<span class="statut-warn">⚠️</span>`:`<span class="statut-ko">❌</span>`;
+      const link=it.lien?`<span class="checklist-link" onclick="${it.lien}">${it.source}</span>`:it.source;
+      const manq=it.manquants?.length?`<div class="manquants-list">${it.manquants.join(" · ")}</div>`:"";
+      return`<tr><td>${it.piece}</td><td style="text-align:center">${icon}</td><td>${link}</td><td>${manq}</td></tr>`;
+    }).join("");
+  }
+}
+
+function calcChecklist(){
+  const c=state.commune;
+  const eng=state.parametres.engagements||{};
+  const itemsCor=state.items.filter(i=>i.contrat_id);
+  const check=(ok,warn,manquants,piece,source,lien)=>({piece,statut:ok?"ok":warn?"warn":"ko",source,lien,manquants:ok||warn?[]:manquants});
+
+  const items=[
+    (()=>{
+      const ok=!!(c.date_deliberation_cor);
+      const manq=ok?[]:["Date de délibération manquante","Numéro de délibération manquant"];
+      return check(ok,false,manq,"Délibération CoR du Conseil Municipal","Onglet Commune","switchTab('commune',document.querySelector('[onclick*=commune]'))");
+    })(),
+    (()=>{
+      const ok=!!(c.presentation_generale?.trim()&&c.population>0&&c.maire?.nom);
+      const manq=[];
+      if(!c.presentation_generale?.trim())manq.push("Présentation générale manquante");
+      if(!c.population)manq.push("Population manquante");
+      if(!c.maire?.nom)manq.push("Nom du maire manquant");
+      return check(ok,manq.length>0&&manq.length<3,manq,"Présentation de la commune","Onglet Commune","switchTab('commune',document.querySelector('[onclick*=commune]'))");
+    })(),
+    (()=>{
+      const ok=itemsCor.length>0;
+      return check(ok,false,ok?[]:["Aucune opération rattachée à un CoR"],"Programme des opérations (au moins 1 item CoR)","Onglet Items","switchTab('items',document.querySelector('[onclick*=items]'))");
+    })(),
+    (()=>{return{piece:"Plan de financement pluriannuel",statut:"ok",source:"Onglet Plan de financement",lien:"switchTab('plan',document.querySelector('[onclick*=plan]'))",manquants:[]};})(),
+    (()=>{
+      const phases=state.items.flatMap(i=>i.echeancier_phases||[]);
+      const ok=phases.length>0;
+      return check(ok,false,ok?[]:["Aucune phase d'échéancier renseignée dans les fiches items"],"Échéancier global des opérations","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
+    })(),
+    (()=>{
+      const requis=["duree_3ans","frais_fonctionnement","non_commencement","maintien_destination","mention_region"];
+      const nb=requis.filter(k=>eng[k]).length;
+      const ok=nb===requis.length;
+      const warn=nb>0&&nb<requis.length;
+      const manq=requis.filter(k=>!eng[k]).map(k=>({duree_3ans:"Durée 3 ans",frais_fonctionnement:"Frais fonctionnement",non_commencement:"Non-commencement",maintien_destination:"Maintien destination",mention_region:"Mention Région/Dépt"}[k]));
+      return check(ok,warn,manq,"Engagements du bénéficiaire (5 engagements)","Onglet Dossier CoR","");
+    })(),
+    ...itemsCor.map(it=>{
+      const comp=calcItemCompletude(it);
+      const ok=comp.niveau==="complet";
+      const warn=comp.niveau==="partiel";
+      const manq=[];
+      if(!it.description_technique?.trim())manq.push("description technique");
+      if(!it.echeancier_phases?.length)manq.push("échéancier");
+      if(!it.localisation?.adresse?.trim())manq.push("localisation");
+      return check(ok,warn,manq,`Dossier technique : ${it.item}`,"Onglet Items","switchTab('items',document.querySelector('[onclick*=items]'))");
+    }),
+    (()=>{
+      const ok=!!(eng.courrier_ccpl&&eng.date_courrier_ccpl);
+      return check(ok,!!eng.courrier_ccpl,ok?[]:["Courrier non envoyé ou date manquante"],"Courrier d'information CCPL","Onglet Dossier CoR","");
+    })(),
+    (()=>{
+      const ok=!!(eng.avis_ddfip&&eng.date_avis_ddfip);
+      return check(ok,!!eng.avis_ddfip,ok?[]:["Avis non reçu ou date manquante"],"Avis DDFiP (Direction Départementale des Finances Publiques)","Onglet Dossier CoR","");
+    })(),
+    (()=>{
+      const hasAbf=state.items.some(i=>i.contexte_abf);
+      if(!hasAbf)return{piece:"Avis ABF (non applicable)",statut:"ok",source:"—",lien:"",manquants:[]};
+      const ok=!!(eng.avis_abf&&eng.date_avis_abf);
+      return check(ok,!!eng.avis_abf,ok?[]:["Opérations en zone ABF : avis requis"],"Avis ABF (Architecte des Bâtiments de France)","Onglet Dossier CoR","");
+    })(),
+  ];
+  return items;
+}
+
+/* ===== ZONE PDF ===== */
+function pdfHelpers(doc){
+  const margin=20,pageW=210,maxW=pageW-2*margin;
+  let y=25,pageNum=1;
+  const commune=state.commune;
+
+  const addHeader=()=>{
+    doc.setFontSize(8);doc.setTextColor(150,150,150);
+    doc.text(`Mairie de ${commune.nom} — Dossier de candidature Contrat Rural`,margin,8);
+    doc.setTextColor(0,0,0);
+  };
+  const addFooter=()=>{
+    doc.setFontSize(8);doc.setTextColor(150,150,150);
+    doc.text(`Page ${pageNum}`,pageW/2,290,{align:"center"});
+    doc.setTextColor(0,0,0);
+  };
+  const newPage=()=>{addFooter();doc.addPage();pageNum++;y=28;addHeader();};
+  const checkPB=(h=15)=>{if(y+h>282)newPage();};
+
+  const h1=(txt)=>{checkPB(18);doc.setFontSize(15);doc.setFont(undefined,"bold");doc.setTextColor(26,58,92);doc.text(txt,margin,y);y+=5;doc.setDrawColor(26,58,92);doc.line(margin,y,pageW-margin,y);y+=8;doc.setTextColor(0,0,0);doc.setFont(undefined,"normal");};
+  const h2=(txt)=>{checkPB(12);doc.setFontSize(11);doc.setFont(undefined,"bold");doc.setTextColor(46,125,50);doc.text(txt,margin,y);y+=7;doc.setTextColor(0,0,0);doc.setFont(undefined,"normal");};
+  const p=(txt,indent=0)=>{doc.setFontSize(10);doc.setFont(undefined,"normal");const lines=doc.splitTextToSize(txt,maxW-indent);checkPB(lines.length*5+2);doc.text(lines,margin+indent,y);y+=lines.length*5+2;};
+  const kv=(k,v)=>{checkPB(7);doc.setFontSize(10);doc.setFont(undefined,"bold");doc.text(k+" : ",margin,y);const kw=doc.getTextWidth(k+" : ");doc.setFont(undefined,"normal");doc.text(String(v||"—"),margin+kw,y);y+=6;};
+  const sp=(h=5)=>{y+=h;};
+  const line=()=>{checkPB(5);doc.setDrawColor(220,220,220);doc.line(margin,y,pageW-margin,y);y+=5;doc.setDrawColor(0,0,0);};
+  return{addHeader,addFooter,newPage,h1,h2,p,kv,sp,line,margin,pageW,maxW,get y(){return y;},set y(v){y=v;}};
+}
+
+function buildDossierPDF(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const {addHeader,newPage,h1,h2,p,kv,sp,line,margin,pageW,maxW}=pdfHelpers(doc);
+  const c=state.commune;
+  const today=new Date().toLocaleDateString("fr-FR");
+
+  // Page de garde
+  addHeader();
+  let y=55;
+  doc.setFontSize(22);doc.setFont(undefined,"bold");doc.setTextColor(26,58,92);
+  doc.text("Dossier de candidature",pageW/2,y,{align:"center"});y+=10;
+  doc.setFontSize(18);doc.text("Contrat Rural",pageW/2,y,{align:"center"});y+=15;
+  doc.setFontSize(14);doc.setFont(undefined,"normal");doc.setTextColor(0,0,0);
+  doc.text(`Commune de ${c.nom}`,pageW/2,y,{align:"center"});y+=8;
+  doc.setFontSize(11);doc.text(`${c.departement} — ${c.region}`,pageW/2,y,{align:"center"});y+=15;
+  doc.setFontSize(10);doc.setTextColor(100,100,100);
+  if(c.date_deliberation_cor)doc.text(`Délibération n° ${c.numero_deliberation_cor||"—"} du ${c.date_deliberation_cor}`,pageW/2,y,{align:"center"}),y+=6;
+  doc.text(`Généré le ${today}`,pageW/2,y,{align:"center"});
+
+  // Section 1 : Commune
+  newPage();
+  h1("1. Présentation de la commune");
+  kv("Commune",`${c.nom} (${c.code_postal})`);
+  kv("Code INSEE",c.code_insee);kv("EPCI",c.epci);
+  kv("Population",c.population?`${c.population.toLocaleString("fr-FR")} hab.`:"—");
+  kv("Superficie",c.superficie_km2?`${c.superficie_km2} km²`:"—");
+  kv("Maire",`${c.maire?.prenom||""} ${c.maire?.nom||"—"}`.trim());
+  if(c.adresse_mairie?.voie)kv("Adresse mairie",[c.adresse_mairie.voie,c.adresse_mairie.cp,c.adresse_mairie.ville].filter(Boolean).join(", "));
+  if(c.maire?.courriel)kv("Courriel",c.maire.courriel);
+  if(c.maire?.telephone)kv("Téléphone",c.maire.telephone);
+  sp();
+  if(c.presentation_generale){h2("Présentation générale");p(c.presentation_generale);}
+  if(c.contexte_territorial){sp(3);h2("Contexte territorial");p(c.contexte_territorial);}
+  if(c.enjeux_strategiques){sp(3);h2("Enjeux stratégiques");p(c.enjeux_strategiques);}
+  if(c.documents_urbanisme?.type){sp(3);h2("Document d'urbanisme");kv("Type",c.documents_urbanisme.type);if(c.documents_urbanisme.date_approbation)kv("Approuvé le",c.documents_urbanisme.date_approbation);}
+
+  // Section 2 : Engagements
+  newPage();
+  h1("2. Engagements du bénéficiaire");
+  const eng=state.parametres.engagements||{};
+  [["duree_3ans","Réalisation dans un délai de 3 ans après approbation de la Région"],
+   ["frais_fonctionnement","Prise en charge des frais de fonctionnement et d'entretien"],
+   ["non_commencement","Non-commencement des travaux avant approbation"],
+   ["maintien_destination","Maintien de la destination des équipements pendant 10 ans"],
+   ["mention_region","Mention Région IDF + Département 91 sur les communications"]
+  ].forEach(([k,txt])=>{
+    const ok=!!eng[k];
+    p(`${ok?"☑":"☐"} ${txt}`);
+  });
+
+  // Section 3 : Programme
+  newPage();
+  h1("3. Programme des opérations CoR");
+  const itemsCor=state.items.filter(i=>i.contrat_id);
+  itemsCor.forEach((it,idx)=>{
+    sp(2);h2(`Opération ${idx+1} : ${it.item}`);
+    kv("Catégorie",it.categorie);kv("Contrat",getContrat(it.contrat_id)?.nom||it.contrat_id);
+    kv("Coût HT",fmt(it.cout_ht));kv("Subvention estimée",fmt(Math.round(subvItem(it))));
+    kv("Année de dépense",it.annee_depense);kv("Statut",it.statut);
+    if(it.description_technique){sp(2);p(it.description_technique,5);}
+    if(it.localisation?.adresse)kv("Localisation",it.localisation.adresse);
+    if(it.cout_fonctionnement_annuel>0)kv("Fonctionnement annuel",fmt(it.cout_fonctionnement_annuel));
+    if(it.echeancier_phases?.length){
+      sp(2);doc.setFontSize(9);doc.setTextColor(80,80,80);
+      it.echeancier_phases.forEach(ph=>p(`  • ${ph.label} : ${ph.debut||"?"}–${ph.fin||"?"} — ${fmt(ph.montant)}`,5));
+      doc.setTextColor(0,0,0);
+    }
+    line();
+  });
+  const totalCor=itemsCor.reduce((s,i)=>s+i.cout_ht,0);
+  sp(2);p(`Total programme CoR : ${fmt(Math.round(totalCor))} HT`);
+
+  // Section 4 : Plan de financement (synthèse)
+  newPage();
+  h1("4. Plan pluriannuel de financement (synthèse)");
+  const pl=calcPlan();
+  kv("Total dépenses",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].dep,0))));
+  kv("dont Travaux",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].travaux,0))));
+  kv("Total recettes",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].rec,0))));
+  kv("dont Subventions CoR",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].subv,0))));
+  kv("dont FCTVA",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].fctva,0))));
+  kv("dont Emprunts",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].emp_new,0))));
+  kv("dont Autofinancement",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].vir,0))));
+
+  // Section 5 : Annexes
+  newPage();
+  h1("5. Annexes — Pièces à joindre manuellement");
+  ["Délibération du Conseil Municipal","Plans de localisation par opération",
+   "Dossier photographique (état actuel de chaque site)",
+   "Devis quantitatifs par lot et par opération",
+   "Plans architecturaux (niveau APS minimum)",
+   "Avis DDFiP","Avis ABF (si applicable)"].forEach((s,i)=>{p(`${i+1}. ${s}`);});
+
+  return doc;
+}
+
+function buildCourrierCCPL(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const c=state.commune;
+  const today=new Date().toLocaleDateString("fr-FR");
+  const maire=`${c.maire?.prenom||""} ${c.maire?.nom||"Le Maire"}`.trim();
+  const addr=[c.adresse_mairie?.voie,c.adresse_mairie?.cp,c.adresse_mairie?.ville].filter(Boolean).join(", ");
+  let y=25;const m=25,pw=210,mw=pw-2*m;
+  doc.setFontSize(11);doc.setFont(undefined,"bold");doc.text(`Mairie de ${c.nom}`,m,y);y+=6;
+  doc.setFont(undefined,"normal");doc.setFontSize(10);
+  if(addr){doc.text(addr,m,y);y+=5;}
+  if(c.maire?.telephone){doc.text(`Tél : ${c.maire.telephone}`,m,y);y+=5;}
+  if(c.maire?.courriel){doc.text(`Email : ${c.maire.courriel}`,m,y);y+=5;}
+  doc.setFont(undefined,"bold");doc.text("Communauté de Communes du Pays de Limours (CCPL)",m+80,25);
+  doc.setFont(undefined,"normal");doc.text(`${c.nom}, le ${today}`,m+80,38);
+  y=Math.max(y+10,55);
+  doc.setFont(undefined,"bold");
+  const obj=doc.splitTextToSize("Objet : Information — Candidature au Contrat Rural Île-de-France / Essonne",mw);
+  doc.text(obj,m,y);y+=obj.length*5+8;
+  doc.setFont(undefined,"normal");
+  const corps=`Madame, Monsieur le Président,\n\nConformément aux dispositions réglementaires applicables aux Contrats Ruraux de la Région Île-de-France et du Département de l'Essonne, la commune de ${c.nom} a l'honneur de vous informer de sa candidature au Contrat Rural.\n\nLe programme d'investissement envisagé porte sur les opérations suivantes :`;
+  doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
+  const itemsCor=state.items.filter(i=>i.contrat_id);
+  itemsCor.forEach((it,idx)=>{
+    const cv=getContrat(it.contrat_id);
+    const line=`${idx+1}. ${it.item} — ${fmt(it.cout_ht)} HT (${cv?.nom||""}, ${it.annee_depense})`;
+    doc.splitTextToSize(line,mw-8).forEach(l=>{doc.text(l,m+5,y);y+=5;});
+  });
+  const total=itemsCor.reduce((s,i)=>s+i.cout_ht,0);
+  y+=3;doc.setFont(undefined,"bold");doc.text(`Montant total : ${fmt(Math.round(total))} HT`,m,y);y+=8;doc.setFont(undefined,"normal");
+  const fin="Nous restons à votre disposition pour tout renseignement complémentaire.\n\nVeuillez agréer, Madame, Monsieur le Président, l'expression de nos salutations distinguées.";
+  doc.splitTextToSize(fin,mw).forEach(l=>{doc.text(l,m,y);y+=5;});
+  y+=12;doc.text(maire,m,y);
+  return doc;
+}
+
+function buildCourrierDDFiP(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const c=state.commune;
+  const today=new Date().toLocaleDateString("fr-FR");
+  const maire=`${c.maire?.prenom||""} ${c.maire?.nom||"Le Maire"}`.trim();
+  const addr=[c.adresse_mairie?.voie,c.adresse_mairie?.cp,c.adresse_mairie?.ville].filter(Boolean).join(", ");
+  let y=25;const m=25,pw=210,mw=pw-2*m;
+  doc.setFontSize(11);doc.setFont(undefined,"bold");doc.text(`Mairie de ${c.nom}`,m,y);y+=6;
+  doc.setFont(undefined,"normal");doc.setFontSize(10);
+  if(addr){doc.text(addr,m,y);y+=5;}
+  doc.setFont(undefined,"bold");doc.text("Direction Départementale des Finances Publiques",m+80,25);
+  doc.setFont(undefined,"normal");doc.text("de l'Essonne (DDFiP 91)",m+80,31);
+  doc.text(`${c.nom}, le ${today}`,m+80,38);
+  y=Math.max(y+10,55);
+  doc.setFont(undefined,"bold");
+  const obj=doc.splitTextToSize("Objet : Demande d'avis — opérations subventionnées au titre du Contrat Rural",mw);
+  doc.text(obj,m,y);y+=obj.length*5+8;doc.setFont(undefined,"normal");
+  const corps=`Madame, Monsieur le Directeur,\n\nLa commune de ${c.nom} envisage de présenter un dossier de candidature au Contrat Rural auprès de la Région Île-de-France et du Département de l'Essonne.\n\nConformément à la réglementation en vigueur, nous sollicitons votre avis sur les opérations suivantes :`;
+  doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
+  const itemsCor=state.items.filter(i=>i.contrat_id);
+  itemsCor.forEach((it,idx)=>{
+    const cv=getContrat(it.contrat_id);
+    [`${idx+1}. ${it.categorie} — ${it.item} : ${fmt(it.cout_ht)} HT`,
+     `   Subvention CoR sollicitée : ${fmt(Math.round(subvItem(it)))} (${cv?.nom||""})`
+    ].forEach(line=>{doc.splitTextToSize(line,mw).forEach(l=>{doc.text(l,m,y);y+=5;});});
+    y+=2;
+  });
+  y+=3;
+  const fin="Nous tenons à votre disposition tout document complémentaire nécessaire à l'instruction de cette demande.\n\nVeuillez agréer, Madame, Monsieur le Directeur, l'expression de nos salutations distinguées.";
+  doc.splitTextToSize(fin,mw).forEach(l=>{doc.text(l,m,y);y+=5;});
+  y+=12;doc.text(maire,m,y);
+  return doc;
+}
+
+function genererDossierPDF(){
+  const {jsPDF}=window.jspdf;
+  if(!jsPDF){alert("jsPDF non disponible. Vérifiez votre connexion internet.");return;}
+  const c=state.commune;
+  const nom=c.nom.replace(/\s+/g,"_");
+  buildDossierPDF().save(`dossier_cor_${nom}_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+function genererCourriers(){
+  const {jsPDF}=window.jspdf;
+  if(!jsPDF){alert("jsPDF non disponible.");return;}
+  const c=state.commune;const nom=c.nom.replace(/\s+/g,"_");const d=new Date().toISOString().slice(0,10);
+  buildCourrierCCPL().save(`courrier_CCPL_${nom}_${d}.pdf`);
+  setTimeout(()=>buildCourrierDDFiP().save(`courrier_DDFiP_${nom}_${d}.pdf`),600);
+}
+
+async function exporterZIP(){
+  const {jsPDF}=window.jspdf;
+  if(!jsPDF||!window.JSZip){alert("jsPDF ou JSZip non disponible. Vérifiez votre connexion.");return;}
+  const zip=new JSZip();
+  const c=state.commune;const nom=c.nom.replace(/\s+/g,"_");const d=new Date().toISOString().slice(0,10);
+  zip.file(`dossier_cor_${nom}_${d}.pdf`,buildDossierPDF().output("arraybuffer"));
+  zip.file(`courrier_CCPL_${nom}_${d}.pdf`,buildCourrierCCPL().output("arraybuffer"));
+  zip.file(`courrier_DDFiP_${nom}_${d}.pdf`,buildCourrierDDFiP().output("arraybuffer"));
+  const readme=[
+    `DOSSIER DE CANDIDATURE — CONTRAT RURAL`,`Commune de ${c.nom} (${c.code_postal})`,
+    `Généré le ${new Date().toLocaleDateString("fr-FR")}`,``,
+    `DOCUMENTS INCLUS :`,
+    `  1. dossier_cor_${nom}_${d}.pdf — Dossier complet`,
+    `  2. courrier_CCPL_${nom}_${d}.pdf — Courrier CCPL`,
+    `  3. courrier_DDFiP_${nom}_${d}.pdf — Demande d'avis DDFiP`,``,
+    `PIÈCES À JOINDRE MANUELLEMENT :`,
+    `  - Délibération du Conseil Municipal`,`  - Plans de localisation par opération`,
+    `  - Dossier photographique`,`  - Devis quantitatifs par lot`,
+    `  - Plans architecturaux (APS minimum)`,`  - Avis DDFiP (après réception)`,
+    `  - Avis ABF (si opérations en zone protégée)`,``,
+    `OPÉRATIONS DU PROGRAMME :`,
+    ...state.items.filter(i=>i.contrat_id).map((it,idx)=>{
+      const cv=getContrat(it.contrat_id);
+      return`  ${idx+1}. [${cv?.nom||""}] ${it.item} — ${it.cout_ht.toLocaleString("fr-FR")} € HT (${it.annee_depense})`;
+    }),``,
+    `Total : ${state.items.filter(i=>i.contrat_id).reduce((s,i)=>s+i.cout_ht,0).toLocaleString("fr-FR")} € HT`
+  ].join("\n");
+  zip.file("README.txt",readme);
+  const blob=await zip.generateAsync({type:"blob"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=`dossier_cor_${nom}_${d}.zip`;a.click();URL.revokeObjectURL(a.href);
 }
 
 /* ---- Init ---- */
@@ -1386,6 +2341,8 @@ function renderAll(){
   renderKPIs();renderItemsTab();renderPlanTab();renderEmpruntsTab();
   if(document.getElementById("tab-charts").classList.contains("active"))renderChartsTab();
   if(document.getElementById("tab-contrats").classList.contains("active"))renderContratsTab();
+  if(document.getElementById("tab-commune").classList.contains("active"))renderCommuneTab();
+  if(document.getElementById("tab-dossier").classList.contains("active"))renderDossierTab();
 }
 loadState().then(()=>{
   renderAll();
