@@ -929,7 +929,7 @@ const DEFAULT_ITEM_FIELDS = {
   description_technique:"", objectifs_besoins:"", insertion_paysage_urbanisme:"",
   performance_energetique:{niveau_vise:"",isolation:"",chauffage:"",enr:""},
   acces_abords:"", niveau_etudes:"", echeancier_phases:[],
-  cout_fonctionnement_annuel:0, detail_fonctionnement:"",
+  cout_fonctionnement_annuel:null, detail_fonctionnement:"",
   localisation:{adresse:"",parcelle_cadastrale:"",latitude:null,longitude:null},
   contexte_abf:false, zone_protegee:"",
   photos:[], devis:[], pieces_jointes:[],
@@ -963,6 +963,7 @@ let charts={};
 /* ---- Utilitaires ---- */
 const fmt = n => typeof n==='number' ? n.toLocaleString("fr-FR",{maximumFractionDigits:0})+" €" : "—";
 const fmtN = n => typeof n==='number' ? n.toLocaleString("fr-FR",{maximumFractionDigits:0}) : "0";
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const uid = () => 'i'+Math.random().toString(36).slice(2,8);
 const slugify = s => s.replace(/\s+/g,"_").toLowerCase();
 function triggerDownload(url,filename){const a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
@@ -978,8 +979,9 @@ async function saveToServer(){
   try{
     const data={...state,lastModified:new Date().toISOString().slice(0,10)};
     const resp=await fetch(API_URL+userParam(),{method:'POST',headers:{'Content-Type':'application/json','X-Token':API_TOKEN},body:JSON.stringify(data)});
-    if(!resp.ok){const e=await resp.json().catch(()=>({}));console.warn('Sauvegarde serveur échouée:',e.error||resp.status);}
-  }catch(err){console.warn('Serveur hors-ligne:',err.message);}
+    if(!resp.ok){const e=await resp.json().catch(()=>({}));console.warn('Sauvegarde serveur échouée:',e.error||resp.status);return false;}
+    return true;
+  }catch(err){console.warn('Serveur hors-ligne:',err.message);return false;}
 }
 
 async function loadFromServer(){
@@ -1035,19 +1037,17 @@ function migrateState(loaded){
   loaded.items=migrateItems(loaded.items).map(it=>({...DEFAULT_ITEM_FIELDS,...it}));
   // 3.5 Split pieces_jointes into photos and devis (backward compatibility)
   loaded.items.forEach(it => {
-    if (it.pieces_jointes && it.pieces_jointes.length > 0 && (!it.photos || it.photos.length === 0)) {
-      const photos = [];
-      const devis = [];
+    if (it.pieces_jointes?.length > 0) {
+      it.photos = it.photos || [];
+      it.devis = it.devis || [];
       it.pieces_jointes.forEach(file => {
         if (/\.pdf$/i.test(file)) {
-          devis.push(file);
+          if (!it.devis.includes(file)) it.devis.push(file);
         } else {
-          photos.push(file);
+          if (!it.photos.includes(file)) it.photos.push(file);
         }
       });
-      it.photos = photos;
-      it.devis = devis;
-      console.log(`[Migration] Item ${it.id}: split ${it.pieces_jointes.length} files into ${photos.length} photos + ${devis.length} devis`);
+      it.pieces_jointes = [];
     }
   });
   // 4. Étendre à 2033
@@ -1114,17 +1114,20 @@ async function loadState(){
   }
 }
 
-function manualSave(){
-  saveState();
+async function manualSave(){
+  try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}catch(e){}
   const btn=document.getElementById("save-btn");
   const orig=btn.textContent;
-  btn.textContent="✓ Sauvegardé";btn.style.background="#2e7d32";
-  setTimeout(()=>{btn.textContent=orig;btn.style.background="";},2000);
+  btn.textContent="💾 Sauvegarde…";btn.style.background="#1565c0";
+  const ok=await saveToServer();
+  btn.textContent=ok?"✓ Sauvegardé":"⚠ Local seulement";
+  btn.style.background=ok?"#2e7d32":"#e65100";
+  setTimeout(()=>{btn.textContent=orig;btn.style.background="";},3000);
 }
 
 /* ---- Helpers contrats ---- */
 function getContrat(id){return state.contrats.find(c=>c.id===id)||null;}
-function getActiveDossierContratId(){return getActiveDossierContratId();}
+function getActiveDossierContratId(){return state.ui.dossierContratId||state.contrats[0]?.id||'cor1';}
 
 function itemHorsFenetre(item){
   if(!item.contrat_id)return false;
@@ -1141,7 +1144,7 @@ function calcCor(){
     const assiette=items.reduce((s,i)=>s+i.cout_ht,0);
     const assietteEff=Math.min(assiette,c.plafond);
     const subvention=Math.round(assietteEff*c.taux);
-    const reste=assietteEff-subvention;
+    const reste=assiette-subvention;
     const mou=c.plafond-assiette;
     result.parContrat[c.id]={assiette,assietteEff,subvention,reste,mou,nbItems:items.length};
     result.total.assiette+=assiette;
@@ -1165,7 +1168,7 @@ function subvItem(item){
 function itemTva(item){return item.taux_tva??state.parametres.taux_tva_defaut??0.10;}
 function fctvaItem(item){
   if(!item.fctva||item.cout_ht<=0)return 0;
-  return item.cout_ht*itemTva(item);
+  return item.cout_ht*(state.parametres.taux_fctva??0.16404);
 }
 
 /* ---- Emprunts ---- */
@@ -1261,7 +1264,7 @@ function fillYearSelects(){
 function renderKPIs(){
   const cor=calcCor();
   const pl=calcPlan();
-  const totalFctva=Math.round(ANNEES.reduce((s,a)=>s+pl[a].fctva,0));
+  const totalFctva=Math.round(state.items.reduce((s,i)=>s+fctvaItem(i),0));
   const n=state.contrats.length;
   let html=`<div class="kpi-contrats-row n${n}">`;
   state.contrats.forEach(c=>{
@@ -1346,8 +1349,8 @@ function renderItemsTab(){
   const dossierBadge=it=>{const c=calcItemCompletude(it);return c.niveau==="complet"?`<span title="Dossier complet (${c.pct}%)">🟢</span>`:c.niveau==="partiel"?`<span title="Dossier partiel (${c.pct}%)">🟡</span>`:`<span title="Dossier insuffisant (${c.pct}%)">🔴</span>`;};
   document.getElementById("items-tbody").innerHTML=
     items.map(it=>`<tr>
-      <td>${it.categorie}</td>
-      <td title="${it.notes||''}">${it.item}${it.notes?" 📝":""}</td>
+      <td>${esc(it.categorie)}</td>
+      <td title="${esc(it.notes)}">${esc(it.item)}${it.notes?" 📝":""}</td>
       <td class="amount" style="${!it.devis?.length?'color:#c62828;font-weight:600':''}" title="${!it.devis?.length?'Aucun devis associé — montant non justifié':''}">${fmt(it.cout_ht)}${!it.devis?.length?' ⚠':''}</td>
       <td style="text-align:center;font-size:0.82rem">${(itemTva(it)*100).toFixed(0)}%</td>
       <td style="text-align:center">${it.annee_depense||"—"}</td>
@@ -1368,7 +1371,7 @@ function renderItemsTab(){
       <td style="text-align:center;font-size:0.73rem">—</td>
       <td></td>
       <td style="font-size:0.73rem">CoR: ${fmt(items.filter(i=>i.contrat_id).reduce((s,i)=>s+i.cout_ht,0))}</td>
-      <td class="amount">${fmt(Math.round(items.filter(i=>i.contrat_id).reduce((s,i)=>s+subvItem(i),0)))}</td>
+      <td class="amount" title="Subvention totale tous items CoR (hors filtre)">${fmt(Math.round(state.items.filter(i=>i.contrat_id).reduce((s,i)=>s+subvItem(i),0)))}</td>
       <td></td>
       <td class="amount">${fmt(Math.round(items.reduce((s,i)=>s+fctvaItem(i),0)))}</td>
       <td colspan="2"></td>
@@ -1537,7 +1540,8 @@ function renderChartsTab(){
   const cum=ANNEES.map(a=>Math.round(pl[a].cum));
 
   if(charts.flux)charts.flux.destroy();
-  charts.flux=new Chart(document.getElementById("chartFlux").getContext("2d"),{
+  const cvFlux=document.getElementById("chartFlux");if(!cvFlux)return;
+  charts.flux=new Chart(cvFlux.getContext("2d"),{
     type:"bar",data:{labels:ANNEES.map(String),datasets:[
       {label:"Dépenses",data:dep,backgroundColor:"rgba(220,38,38,0.7)",borderRadius:3},
       {label:"Recettes",data:rec,backgroundColor:"rgba(46,125,50,0.7)",borderRadius:3}
@@ -1554,7 +1558,8 @@ function renderChartsTab(){
   const tvir=Math.round(ANNEES.reduce((s,a)=>s+(state.virement_fonctionnement[a]||0),0));
 
   if(charts.compo)charts.compo.destroy();
-  charts.compo=new Chart(document.getElementById("chartCompo").getContext("2d"),{
+  const cvCompo=document.getElementById("chartCompo");if(!cvCompo)return;
+  charts.compo=new Chart(cvCompo.getContext("2d"),{
     type:"doughnut",
     data:{
       labels:[...subvParContrat.map(x=>x.label),"FCTVA (N+1)","Emprunts","Autofinancement"],
@@ -1568,7 +1573,8 @@ function renderChartsTab(){
   });
 
   if(charts.solde)charts.solde.destroy();
-  charts.solde=new Chart(document.getElementById("chartSolde").getContext("2d"),{
+  const cvSolde=document.getElementById("chartSolde");if(!cvSolde)return;
+  charts.solde=new Chart(cvSolde.getContext("2d"),{
     type:"bar",
     data:{
       labels:ANNEES.map(String),
@@ -1612,7 +1618,7 @@ function saveParams(){
 function openItemModal(id){
   const isNew=id===null;
   document.getElementById("item-modal-title").textContent=isNew?"Ajouter un item":"Modifier l'item";
-  document.getElementById("edit-item-id").value=isNew?"":id;
+  document.getElementById("edit-item-id").value=isNew?uid():id;
   const it=isNew?null:state.items.find(i=>i.id===id);
 
   // Champs existants
@@ -1651,7 +1657,7 @@ function openItemModal(id){
   document.getElementById("f-annee-subv").disabled=true;
   document.getElementById("f-annee-subv").style.opacity="0.6";
   document.getElementById("f-annee-subv").value=defaultAnneeSubv();
-  if(it&&it.annee_subvention_cor&&it.annee_subvention_cor!==document.getElementById("f-annee-subv").value){
+  if(it&&it.annee_subvention_cor&&String(it.annee_subvention_cor)!==document.getElementById("f-annee-subv").value){
     document.getElementById("f-subv-override").checked=true;
     document.getElementById("f-annee-subv").disabled=false;
     document.getElementById("f-annee-subv").style.opacity="1";
@@ -1674,7 +1680,7 @@ function openItemModal(id){
   document.getElementById("f-pe-chauffage").value=pe.chauffage||"";
   document.getElementById("f-pe-enr").value=pe.enr||"";
   document.getElementById("f-acces").value=it?.acces_abords||"";
-  document.getElementById("f-cout-fonct").value=it?.cout_fonctionnement_annuel||0;
+  document.getElementById("f-cout-fonct").value=it?.cout_fonctionnement_annuel!=null?it.cout_fonctionnement_annuel:"";
   document.getElementById("f-detail-fonct").value=it?.detail_fonctionnement||"";
   const loc=it?.localisation||{};
   document.getElementById("f-loc-adresse").value=loc.adresse||"";
@@ -1731,7 +1737,8 @@ function onSubvOverrideChange(){
   if(!checked)sel.value=defaultAnneeSubv();
 }
 function defaultAnneeSubv(){
-  return String(parseInt(document.getElementById("f-annee-dep").value)+1);
+  const next=parseInt(document.getElementById("f-annee-dep").value)+1;
+  return String(Math.min(next,ANNEES[ANNEES.length-1]));
 }
 function onAnneDepChange(){
   if(!document.getElementById("f-subv-override").checked)
@@ -1759,7 +1766,7 @@ function saveItem(){
   const id=document.getElementById("edit-item-id").value;
   const cout=parseFloat(document.getElementById("f-cout").value)||0;
   const contratId=document.querySelector('input[name="f-contrat"]:checked')?.value||"";
-  const ap=parseFloat(document.getElementById("f-acompte-pct").value)||0;
+  const ap=Math.min(100,Math.max(0,parseFloat(document.getElementById("f-acompte-pct").value)||0));
   // Partir de l'existant pour ne pas écraser les champs non affichés
   const existing=id?state.items.find(x=>x.id===id):null;
   const it={
@@ -1794,7 +1801,7 @@ function saveItem(){
     },
     acces_abords:document.getElementById("f-acces").value.trim(),
     echeancier_phases:getEcheancierPhases(),
-    cout_fonctionnement_annuel:parseFloat(document.getElementById("f-cout-fonct").value)||0,
+    cout_fonctionnement_annuel:(v=>v===''?null:(parseFloat(v)||0))(document.getElementById("f-cout-fonct").value.trim()),
     detail_fonctionnement:document.getElementById("f-detail-fonct").value.trim(),
     localisation:{
       adresse:document.getElementById("f-loc-adresse").value.trim(),
@@ -1809,7 +1816,7 @@ function saveItem(){
     sans_emprise_physique:document.getElementById("f-sans-emprise").checked
   };
   if(!it.item){alert("Veuillez saisir une description.");return;}
-  if(id){const i=state.items.findIndex(x=>x.id===id);if(i>=0)state.items[i]=it;}
+  if(id){const i=state.items.findIndex(x=>x.id===id);if(i>=0)state.items[i]=it;else state.items.push(it);}
   else{state.items.push(it);}
   closeModal("modal-item");renderAll();saveState();
 }
@@ -2030,6 +2037,8 @@ function exportJSON(){
 }
 function importJSON(ev){
   const file=ev.target.files[0];if(!file)return;
+  const nbItems=state.items.length;
+  if(!confirm(`Charger "${file.name}" remplacera toutes vos données actuelles (${nbItems} item(s)). Cette action est irréversible.\n\nContinuer ?`)){ev.target.value="";return;}
   const r=new FileReader();
   r.onload=e=>{
     try{
@@ -2100,7 +2109,7 @@ function calcItemCompletude(item){
     item.cout_ht>0,
     item.description_technique?.trim(),
     item.echeancier_phases?.length>0,
-    item.cout_fonctionnement_annuel>=0&&item.cout_fonctionnement_annuel!==undefined,
+    item.cout_fonctionnement_annuel!=null,
     item.localisation?.adresse?.trim(),
     item.devis?.length>0  // Critère B — toujours obligatoire
   ];
@@ -2241,7 +2250,7 @@ function calcChecklist(contratId){
   const c=state.commune;
   const eng=state.parametres.engagements||{};
   const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
-  const check=(ok,warn,manquants,piece,source,lien)=>({piece,statut:ok?"ok":warn?"warn":"ko",source,lien,manquants:ok||warn?[]:manquants});
+  const check=(ok,warn,manquants,piece,source,lien)=>({piece,statut:ok?"ok":warn?"warn":"ko",source,lien,manquants:ok?[]:manquants});
 
   const items=[
     (()=>{
@@ -2301,12 +2310,15 @@ function calcChecklist(contratId){
       return check(ok,!!eng.avis_abf,ok?[]:["Opérations en zone ABF : avis requis"],"Avis ABF (Architecte des Bâtiments de France)","Onglet Dossier CoR","");
     })(),
     (()=>{
-      const hasDossierPhoto=itemsCor.some(i=>i.photos?.length>0);
-      return check(hasDossierPhoto,false,hasDossierPhoto?[]:["Aucune photo de site renseignée dans les fiches items"],"Dossier photographique (état actuel des sites)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
+      const itemsNeedingPhoto=itemsCor.filter(i=>!i.sans_emprise_physique);
+      const hasDossierPhoto=itemsNeedingPhoto.length===0||itemsNeedingPhoto.every(i=>i.photos?.length>0);
+      const partialPhoto=!hasDossierPhoto&&itemsNeedingPhoto.some(i=>i.photos?.length>0);
+      const missingPhotoCount=itemsNeedingPhoto.filter(i=>!(i.photos?.length>0)).length;
+      return check(hasDossierPhoto,partialPhoto,hasDossierPhoto?[]:[`${missingPhotoCount} item(s) sans photos`],"Dossier photographique (état actuel des sites)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
     })(),
     (()=>{
       const itemsNeedingDevis=itemsCor.filter(i=>i.niveau_etudes&&["APS","APD","PRO","DCE"].includes(i.niveau_etudes));
-      const hasRequiredDevis=itemsNeedingDevis.length===0||itemsNeedingDevis.some(i=>i.devis?.length>0);
+      const hasRequiredDevis=itemsNeedingDevis.length===0||itemsNeedingDevis.every(i=>i.devis?.length>0);
       const missingDevis=itemsNeedingDevis.filter(i=>!i.devis?.length>0).length;
       return check(hasRequiredDevis,false,hasRequiredDevis?[]:missingDevis>0?[`Opérations APS+ sans devis : ${missingDevis} item(s)`]:[],"Devis quantitatifs par lot + plans (niveau APS minimum)","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
     })(),
@@ -2358,11 +2370,17 @@ async function uploadItemFiles(input, fileType='photos'){
   progress.textContent='Envoi en cours…';
   try{
     const resp=await fetch('api/upload.php',{method:'POST',headers:{'X-Token':API_TOKEN},body:fd});
+    if(!resp.ok){
+      const err=await resp.json().catch(()=>({}));
+      progress.textContent=`⚠ Erreur serveur : ${err.error||resp.status}`;
+      setTimeout(()=>{progress.style.display='none';},4000);
+      input.value='';return;
+    }
     const data=await resp.json();
     if(fileType==='photos'){
-      renderPhotos([...getPhotosFromUI(),...(data.uploaded||[])]);
+      renderAttachedFiles([...getPhotosFromUI(),...(data.uploaded||[])],'f-photos-list');
     }else{
-      renderDevis([...getDevisFromUI(),...(data.uploaded||[])]);
+      renderAttachedFiles([...getDevisFromUI(),...(data.uploaded||[])],'f-devis-list');
     }
     refreshItemManquesAlert();
     progress.textContent=`✓ ${data.uploaded?.length||0} fichier(s) envoyé(s)`;
@@ -2393,8 +2411,9 @@ function refreshItemManquesAlert(photosCount,devisCount){
 async function deleteFichier(name,el){
   el.style.opacity='0.4';
   try{
-    await fetch('api/delete_file.php',{method:'POST',headers:{'X-Token':API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({name})});
-  }catch(e){}
+    const resp=await fetch('api/delete_file.php',{method:'POST',headers:{'X-Token':API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({name})});
+    if(!resp.ok){el.style.opacity='1';return;}
+  }catch(e){el.style.opacity='1';return;}
   el.remove();
   const photosList=document.getElementById('f-photos-list');
   if(photosList&&!photosList.querySelectorAll('.fichier-item[data-name]').length)photosList.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
@@ -2658,6 +2677,17 @@ async function exporterZIP(){
     `Total : ${itemsCor.reduce((s,i)=>s+i.cout_ht,0).toLocaleString("fr-FR")} € HT`
   ].join("\n");
   zip.file("README.txt",readme);
+  // Inclure les photos et devis uploadés
+  const allFiles=[...new Set(itemsCor.flatMap(it=>[...(it.photos||[]),...(it.devis||[])]))];
+  if(allFiles.length){
+    const piecesFolder=zip.folder("pièces_jointes");
+    await Promise.all(allFiles.map(async name=>{
+      try{
+        const r=await fetch(`uploads/${encodeURIComponent(name)}`);
+        if(r.ok)piecesFolder.file(name,await r.arrayBuffer());
+      }catch{}
+    }));
+  }
   const blob=await zip.generateAsync({type:"blob"});
   triggerDownload(URL.createObjectURL(blob),`dossier_${corSlug}_${nom}_${d}.zip`);
 }

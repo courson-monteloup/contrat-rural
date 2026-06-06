@@ -100,8 +100,8 @@ if ($method === 'GET') {
   if ($d === null) {
     http_response_code(400); echo json_encode(['error' => 'Invalid JSON: ' . json_last_error_msg()]); exit;
   }
-  if (!isset($d->items) || !isset($d->parametres)) {
-    http_response_code(400); echo json_encode(['error' => 'Missing items or parametres']); exit;
+  if (!isset($d->items) || !is_array($d->items) || !isset($d->parametres)) {
+    http_response_code(400); echo json_encode(['error' => 'Missing or invalid items/parametres']); exit;
   }
   doBackup($file);
   if (!atomicWrite($file, $body)) {
