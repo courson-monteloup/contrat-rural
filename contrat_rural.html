@@ -1114,6 +1114,12 @@ function applyMigrated(migrated){
 }
 
 async function loadState(){
+  // 0. Restaurer le userName depuis localStorage AVANT de contacter le serveur
+  //    (sinon loadFromServer interroge ?user= et récupère le state partagé par défaut)
+  try{
+    const savedUser=localStorage.getItem("contrat_rural_user");
+    if(savedUser!==null)state.ui.userName=savedUser;
+  }catch(e){}
   // 1. Essayer le serveur en priorité
   const serverData=await loadFromServer();
   if(serverData && serverData.items && serverData.parametres){
@@ -1640,6 +1646,7 @@ function saveParams(){
   p.tresorerie_initiale=parseInt(document.getElementById("p-tresorerie").value)||0;
   ANNEES.forEach(a=>p.dette_existante[a]=parseInt(document.getElementById("d-"+a).value)||0);
   state.ui.userName=(document.getElementById("p-username").value||'').trim().slice(0,30);
+  try{localStorage.setItem("contrat_rural_user",state.ui.userName);}catch(e){}
   closeModal("modal-params");renderAll();saveState();
 }
 
