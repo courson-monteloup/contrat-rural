@@ -112,6 +112,17 @@
 
     .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; }
     .modal-overlay.open { display: flex; }
+    .modal-overlay.locked { background: rgba(15,30,50,0.85); backdrop-filter: blur(4px); z-index: 200; }
+
+    .btn-user { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); display: inline-flex; align-items: center; gap: 6px; }
+    .btn-user:hover { background: rgba(255,255,255,0.28); }
+    .btn-user.empty { background: #fbbf24; color: #1a3a5c; border-color: #f59e0b; animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,0.5);} 50%{box-shadow:0 0 0 6px rgba(251,191,36,0);} }
+    .user-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 6px; background: #fff; transition: background .12s; }
+    .user-row:hover { background: #f0f7ff; border-color: #93c5fd; cursor: pointer; }
+    .user-row .name { font-weight: 600; color: #1a3a5c; }
+    .user-row .meta { font-size: .75rem; color: #6b7280; }
+    .app-locked main, .app-locked .tabs-nav, .app-locked .kpi-bar { visibility: hidden; }
     .modal { background: #fff; border-radius: 12px; padding: 26px 30px; max-width: 620px; width: 92%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
     .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
     .modal-title { font-size: 0.95rem; font-weight: 700; color: #1a3a5c; }
@@ -263,6 +274,9 @@
     <p>Courson-Monteloup · Outil de planification budgétaire</p>
   </div>
   <div class="header-actions">
+    <button class="btn btn-user" id="user-switch-btn" onclick="openUserPicker(false)" title="Changer d'utilisateur">
+      <span style="opacity:.85">👤</span> <span id="user-current-label">—</span> <span style="opacity:.6;font-size:.7rem">▾</span>
+    </button>
     <button class="btn btn-secondary" onclick="manualSave()" id="save-btn">💾 Sauvegarder</button>
     <button class="btn btn-secondary" onclick="openParamsModal()">⚙ Paramètres</button>
     <label class="btn btn-secondary" style="cursor:pointer">
@@ -529,13 +543,43 @@
       <div class="form-group"><label>Trésorerie initiale 2026 (€)</label><input type="number" id="p-tresorerie" value="0" step="1000" /></div>
     </div>
     <div class="form-divider"></div>
-    <div class="form-group"><label>Mon nom (version personnelle)</label><input type="text" id="p-username" maxlength="30" placeholder="ex: camille" /></div>
+    <div class="form-group">
+      <label>Utilisateur actuel</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="p-username" maxlength="30" readonly style="background:#f3f4f6;color:#374151;flex:1" />
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-params');openUserPicker(false);">Changer…</button>
+      </div>
+    </div>
     <div class="form-divider"></div>
     <p class="form-section-title">Annuités dette existante par année (€)</p>
     <div class="repartition-grid" id="dette-grid"></div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('modal-params')">Annuler</button>
       <button class="btn btn-primary" onclick="saveParams()">✓ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Modale sélection d'utilisateur ===================== -->
+<div class="modal-overlay locked" id="modal-user-picker">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <span class="modal-title">👤 Choisir un utilisateur</span>
+      <button class="modal-close" id="user-picker-close" onclick="closeUserPicker()" style="display:none">✕</button>
+    </div>
+    <p style="font-size:.85rem;color:#555;margin-bottom:14px">
+      Chaque utilisateur dispose de sa propre version des données (un fichier sur le serveur).
+      Sélectionnez votre nom dans la liste ou créez un nouvel utilisateur.
+    </p>
+    <div id="user-picker-list" style="margin-bottom:14px"><p style="color:#888;font-size:.85rem">Chargement…</p></div>
+    <div class="form-divider"></div>
+    <div class="form-group">
+      <label>Créer un nouvel utilisateur</label>
+      <div style="display:flex;gap:8px">
+        <input id="new-user-input" maxlength="30" placeholder="ex: camille" style="flex:1;padding:6px 9px;border:1px solid #dde1e7;border-radius:6px;font-size:.85rem" onkeydown="if(event.key==='Enter')createNewUser()" />
+        <button class="btn btn-primary" onclick="createNewUser()">+ Créer</button>
+      </div>
+      <small style="color:#6b7280;font-size:.72rem;margin-top:4px">Lettres, chiffres, tirets — 30 caractères max.</small>
     </div>
   </div>
 </div>
@@ -1135,6 +1179,97 @@ async function loadState(){
   }
 }
 
+/* ---- Sélecteur d'utilisateur ---- */
+function sanitizeUserName(s){
+  return String(s||'').trim().replace(/[^a-zA-Z0-9\-_àâéèêëîïôùûüçÀÂÉÈÊËÎÏÔÙÛÜÇ]/gu,'').slice(0,30);
+}
+
+function updateUserSelectorLabel(){
+  const label=document.getElementById("user-current-label");
+  const btn=document.getElementById("user-switch-btn");
+  if(!label||!btn)return;
+  const name=state.ui.userName||'';
+  label.textContent=name||"Aucun utilisateur";
+  btn.classList.toggle("empty",!name);
+}
+
+async function fetchUserList(){
+  try{
+    const resp=await fetch(API_URL+'?action=list',{headers:{'X-Token':API_TOKEN}});
+    if(!resp.ok)return [];
+    const list=await resp.json();
+    // On masque le fichier partagé (user vide) — chaque élu doit avoir son propre fichier
+    return (Array.isArray(list)?list:[]).filter(u=>u.user&&u.user.length>0);
+  }catch(err){console.warn("Liste utilisateurs indisponible:",err.message);return [];}
+}
+
+async function openUserPicker(initial){
+  const m=document.getElementById("modal-user-picker");
+  const closeBtn=document.getElementById("user-picker-close");
+  // Croix visible seulement si on a déjà un utilisateur (changement, pas démarrage forcé)
+  closeBtn.style.display=(state.ui.userName&&!initial)?"":"none";
+  document.body.classList.toggle("app-locked",!state.ui.userName);
+  m.classList.add("open");
+  const listEl=document.getElementById("user-picker-list");
+  listEl.innerHTML='<p style="color:#888;font-size:.85rem">Chargement…</p>';
+  const users=await fetchUserList();
+  if(!users.length){
+    listEl.innerHTML='<p style="color:#888;font-size:.85rem;font-style:italic">Aucun utilisateur enregistré pour le moment. Créez le premier ci-dessous.</p>';
+    return;
+  }
+  const fmt=d=>{try{return new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return '';}};
+  listEl.innerHTML=users.map(u=>{
+    const isCurrent=u.user===state.ui.userName;
+    return `<div class="user-row" onclick="selectUserFromPicker('${esc(u.user)}')">
+      <div>
+        <div class="name">${esc(u.label||u.user)}${isCurrent?' <span style="font-size:.7rem;color:#2e7d32;font-weight:500">(actuel)</span>':''}</div>
+        <div class="meta">Dernière modif. : ${fmt(u.lastModified)}</div>
+      </div>
+      <div style="font-size:1.1rem;color:#2563eb">→</div>
+    </div>`;
+  }).join('');
+}
+
+function closeUserPicker(){
+  // Ne se ferme que si on a déjà un utilisateur (sinon l'app resterait inutilisable)
+  if(!state.ui.userName)return;
+  document.getElementById("modal-user-picker").classList.remove("open");
+  document.body.classList.remove("app-locked");
+}
+
+async function selectUserFromPicker(name){
+  const clean=sanitizeUserName(name);
+  if(!clean){alert("Nom invalide.");return;}
+  state.ui.userName=clean;
+  try{localStorage.setItem("contrat_rural_user",clean);}catch(e){}
+  // Recharge l'état du serveur pour CE nouvel utilisateur
+  const serverData=await loadFromServer();
+  if(serverData&&serverData.items&&serverData.parametres){
+    applyMigrated(migrateState(serverData));
+  }
+  // Sinon : nouveau fichier, on garde le state courant (sera sauvegardé au prochain Save)
+  document.getElementById("modal-user-picker").classList.remove("open");
+  document.body.classList.remove("app-locked");
+  updateUserSelectorLabel();
+  renderAll();
+  // Sauvegarde immédiate pour matérialiser le fichier côté serveur si nouveau
+  saveToServer();
+}
+
+async function createNewUser(){
+  const input=document.getElementById("new-user-input");
+  const raw=input.value;
+  const clean=sanitizeUserName(raw);
+  if(!clean){alert("Veuillez saisir un nom valide (lettres, chiffres, tirets).");return;}
+  // Vérifie si déjà existant
+  const users=await fetchUserList();
+  if(users.some(u=>u.user===clean)){
+    if(!confirm(`L'utilisateur "${clean}" existe déjà. Charger son fichier ?`))return;
+  }
+  input.value='';
+  await selectUserFromPicker(clean);
+}
+
 async function manualSave(){
   try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}catch(e){}
   const btn=document.getElementById("save-btn");
@@ -1645,8 +1780,7 @@ function saveParams(){
   p.taux_tva_defaut=(parseFloat(document.getElementById("p-taux-tva-defaut").value)||10)/100;
   p.tresorerie_initiale=parseInt(document.getElementById("p-tresorerie").value)||0;
   ANNEES.forEach(a=>p.dette_existante[a]=parseInt(document.getElementById("d-"+a).value)||0);
-  state.ui.userName=(document.getElementById("p-username").value||'').trim().slice(0,30);
-  try{localStorage.setItem("contrat_rural_user",state.ui.userName);}catch(e){}
+  // userName n'est plus modifiable depuis Paramètres — géré par le sélecteur d'utilisateur
   closeModal("modal-params");renderAll();saveState();
 }
 
@@ -2746,7 +2880,17 @@ function renderAll(){
 if(!window.location.hash.includes('test')){
   loadState().then(()=>{
     renderAll();
-    document.querySelectorAll(".modal-overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("open");}));
+    updateUserSelectorLabel();
+    // Modales : clic sur le fond ferme — sauf la modale "locked" (sélecteur d'utilisateur au démarrage)
+    document.querySelectorAll(".modal-overlay").forEach(o=>o.addEventListener("click",e=>{
+      if(e.target!==o)return;
+      if(o.id==="modal-user-picker" && !state.ui.userName)return; // bloquée tant qu'aucun user
+      o.classList.remove("open");
+    }));
+    // Si aucun utilisateur défini → ouvre la modale en mode "initial" (non fermable)
+    if(!state.ui.userName){
+      openUserPicker(true);
+    }
   });
 }
 </script>
