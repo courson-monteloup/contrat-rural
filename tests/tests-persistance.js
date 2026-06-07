@@ -77,4 +77,49 @@ suite("Persistance userName (multi-utilisateurs)", () => {
     }
   });
 
+  test("applyMigrated n'écrase JAMAIS userName depuis le fichier serveur", () => {
+    const app = getApp();
+    app.state.ui.userName = '';  // démarrage type navigation privée
+    // Simule un fichier serveur pollué par une ancienne version (userName dedans)
+    const migrated = {
+      commune: app.state.commune,
+      contrats: app.state.contrats,
+      parametres: app.state.parametres,
+      items: [],
+      categories: app.state.categories,
+      emprunts: [],
+      virement_fonctionnement: app.state.virement_fonctionnement,
+      ui: { planSubvDeploye:false, userName:'fantome-precedent', dossierContratId:'cor1' }
+    };
+    app.applyMigrated(migrated);
+    assertEq(app.state.ui.userName, '',
+      "userName du fichier serveur doit être ignoré (identité client uniquement)");
+    // Vérifie que les autres champs ui sont bien copiés
+    assertEq(app.state.ui.dossierContratId, 'cor1',
+      "Les autres champs ui restent appliqués");
+  });
+
+  test("saveToServer ne sérialise PAS le userName dans le payload", async () => {
+    const app = getApp();
+    app.state.ui.userName = 'camille';
+    let capturedBody = null;
+    const origFetch = app.fetch || window.fetch;
+    // Stub fetch sur la fenêtre de l'iframe
+    app.fetch = async function(url, opts){
+      if(opts && opts.method === 'POST'){
+        capturedBody = JSON.parse(opts.body);
+      }
+      return { ok:true, json: async()=>({}) };
+    };
+    try {
+      await app.saveToServer();
+      assert(capturedBody !== null, "saveToServer doit envoyer un POST");
+      assertEq(capturedBody.ui.userName, undefined,
+        "Le payload envoyé au serveur ne doit PAS contenir ui.userName");
+    } finally {
+      app.fetch = origFetch;
+      app.state.ui.userName = '';
+    }
+  });
+
 });

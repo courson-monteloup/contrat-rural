@@ -1036,7 +1036,9 @@ const userParam = () => `?user=${encodeURIComponent(state.ui.userName||'')}`;
 
 async function saveToServer(){
   try{
-    const data={...state,lastModified:new Date().toISOString().slice(0,10)};
+    // userName n'est pas sérialisé sur le serveur (identité client uniquement)
+    const {userName:_ignore, ...uiSansUser}=state.ui||{};
+    const data={...state,ui:uiSansUser,lastModified:new Date().toISOString().slice(0,10)};
     const resp=await fetch(API_URL+userParam(),{method:'POST',headers:{'Content-Type':'application/json','X-Token':API_TOKEN},body:JSON.stringify(data)});
     if(!resp.ok){const e=await resp.json().catch(()=>({}));console.warn('Sauvegarde serveur échouée:',e.error||resp.status);return false;}
     return true;
@@ -1154,7 +1156,11 @@ function applyMigrated(migrated){
   if(migrated.categories?.length)state.categories=migrated.categories;
   state.emprunts=migrated.emprunts||[];
   state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
-  if(migrated.ui)state.ui={...state.ui,...migrated.ui};
+  if(migrated.ui){
+    // userName est une identité client (localStorage), JAMAIS chargée depuis le fichier serveur
+    const {userName:_ignore, ...uiSansUser}=migrated.ui;
+    state.ui={...state.ui,...uiSansUser};
+  }
 }
 
 async function loadState(){
