@@ -947,7 +947,7 @@ const INIT_ITEMS = [
 
 const INIT_CATEGORIES = ["Routes","Éclairage","Mairie divers","Cour Oasis","École bâtiment","Biodiversité","Chemin cyclable","Parc de loisirs","MAM","Salle polyvalente","Autre"];
 
-let state = {
+var state = {
   version:"3.0",
   commune:JSON.parse(JSON.stringify(DEFAULT_COMMUNE)),
   contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:""}],
@@ -2700,10 +2700,12 @@ function renderAll(){
   if(document.getElementById("tab-commune").classList.contains("active"))renderCommuneTab();
   if(document.getElementById("tab-dossier").classList.contains("active"))renderDossierTab();
 }
-loadState().then(()=>{
-  renderAll();
-  document.querySelectorAll(".modal-overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("open");}));
-});
+if(!window.location.hash.includes('test')){
+  loadState().then(()=>{
+    renderAll();
+    document.querySelectorAll(".modal-overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("open");}));
+  });
+}
 </script>
 </body>
 </html>

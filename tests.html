@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tests — Contrat Rural</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: #f4f5f7; color: #222; line-height: 1.5; font-size: 14px; padding: 20px; }
+  header { background: #1a3a5c; color: #fff; padding: 14px 22px; border-radius: 10px;
+           margin-bottom: 18px; display: flex; align-items: center; gap: 14px; }
+  header h1 { font-size: 1.15rem; font-weight: 700; flex: 1; }
+  header .actions button { padding: 6px 13px; border-radius: 6px; border: none;
+                           cursor: pointer; font-size: 0.85rem; font-weight: 600;
+                           background: rgba(255,255,255,0.15); color: #fff;
+                           border: 1px solid rgba(255,255,255,0.3); }
+  header .actions button:hover { background: rgba(255,255,255,0.25); }
+
+  .summary { background: #fff; border-radius: 10px; padding: 24px;
+             box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 18px;
+             text-align: center; }
+  .summary .big { font-size: 1.8rem; font-weight: 700; }
+  .summary.ok .big { color: #2e7d32; }
+  .summary.ko .big { color: #dc2626; }
+
+  .suite { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+           margin-bottom: 12px; overflow: hidden; }
+  .suite-header { padding: 12px 18px; cursor: pointer; user-select: none;
+                  display: flex; align-items: center; gap: 10px;
+                  border-bottom: 1px solid #e5e7eb; background: #f9fafb; }
+  .suite-header:hover { background: #f0f2f5; }
+  .suite-header strong { flex: 1; }
+  .suite-status.ok { color: #2e7d32; font-weight: 700; }
+  .suite-status.ko { color: #dc2626; font-weight: 700; }
+  .counter { font-size: 0.85rem; color: #666; font-weight: 600; }
+  .suite-fail .suite-header { background: #fef2f2; }
+
+  .suite-body { padding: 0; }
+  .test { padding: 8px 18px 8px 36px; border-bottom: 1px solid #f3f4f6; font-size: 0.88rem; }
+  .test:last-child { border-bottom: none; }
+  .test-pass { color: #2e7d32; }
+  .test-pass .ok { color: #2e7d32; font-weight: 700; margin-right: 6px; }
+  .test-fail { color: #dc2626; background: #fef2f2; }
+  .test-fail .ko { color: #dc2626; font-weight: 700; margin-right: 6px; }
+  .test-fail pre.error { margin-top: 6px; padding: 8px 10px; background: #fff;
+                         border-radius: 5px; border: 1px solid #fecaca;
+                         font-size: 0.78rem; color: #7f1d1d; white-space: pre-wrap;
+                         font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+
+  .loading { background: #fff; border-radius: 10px; padding: 24px; text-align: center;
+             box-shadow: 0 1px 4px rgba(0,0,0,.08); color: #666; }
+
+  iframe#app { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Tests — Contrat Rural</h1>
+  <div class="actions">
+    <button onclick="runTests()">▶ Relancer</button>
+    <a href="contrat_rural.html" style="color:#fff;text-decoration:none;padding:6px 13px;border-radius:6px;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);font-size:0.85rem;font-weight:600">← Retour à l'app</a>
+  </div>
+</header>
+
+<div id="summary" class="summary">
+  <div class="loading">Chargement de l'application…</div>
+</div>
+
+<div id="results"></div>
+
+<!-- Iframe caché qui charge l'app avec #test pour skipper l'init -->
+<iframe id="app" src="contrat_rural.html#test"></iframe>
+
+<script src="tests/runner.js"></script>
+<script src="tests/fixtures.js"></script>
+<script src="tests/tests-fctva.js"></script>
+<script src="tests/tests-cor.js"></script>
+<script src="tests/tests-plan.js"></script>
+<script src="tests/tests-emprunts.js"></script>
+<script src="tests/tests-completude.js"></script>
+
+<script>
+function runTests(){
+  document.getElementById('summary').innerHTML =
+    '<div class="loading">Exécution des tests…</div>';
+  setTimeout(() => TestRunner.run(), 50);
+}
+
+const iframe = document.getElementById('app');
+iframe.onload = () => {
+  let w;
+  try {
+    w = iframe.contentWindow;
+    // Test d'accès — peut lever DOMException si bloqué par same-origin policy
+    const dummy = w.state;
+    if(typeof w.calcCor === 'undefined'){
+      throw new Error("Le script n'a pas exposé ses fonctions globales");
+    }
+  } catch(e){
+    document.getElementById('summary').innerHTML =
+      `<div class="big ko">✗ Impossible d'accéder à l'iframe</div>
+       <p style="margin-top:12px;color:#666;font-size:0.9rem">
+         Cela arrive si vous ouvrez ce fichier directement via <code>file://</code> sous Chrome.<br>
+         <strong>Solutions :</strong><br>
+         &nbsp;• <strong>Ouvrir avec Safari</strong> (plus permissif) ou<br>
+         &nbsp;• Lancer un serveur local depuis le dossier <code>site/</code> :
+         <code style="display:block;margin-top:6px;padding:8px;background:#f3f4f6;border-radius:4px;font-family:monospace;font-size:0.85rem">python3 -m http.server 8000</code>
+         puis ouvrir <a href="http://localhost:8000/tests.html">http://localhost:8000/tests.html</a><br>
+         &nbsp;• En production (FTP), la page fonctionne directement à l'URL <code>tests.html</code>
+       </p>
+       <details style="margin-top:12px;color:#999;font-size:0.8rem"><summary>Détail technique</summary><pre style="text-align:left;font-size:0.75rem;color:#666;margin-top:6px">${(e.message||e).toString()}</pre></details>`;
+    return;
+  }
+  const required = ['calcCor','calcPlan','fctvaItem','subvItem','itemTva',
+                    'annuiteAn','annuiteConst','echeancier',
+                    'calcItemCompletude','calcChecklist','state'];
+  const missing = required.filter(name => typeof w[name] === 'undefined');
+  if(missing.length){
+    document.getElementById('summary').innerHTML =
+      `<div class="big ko">✗ Fonctions manquantes dans contrat_rural.html : ${missing.join(', ')}</div>`;
+    return;
+  }
+  TestRunner.setAppWindow(w);
+  runTests();
+};
+</script>
+
+</body>
+</html>
