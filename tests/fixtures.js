@@ -71,7 +71,8 @@ function mkItem(o){
     pieces_jointes: [],
     date_premier_contrat_prestataire: '',
     travaux_demarres: false,
-    sans_emprise_physique: !!o.sans_emprise_physique
+    sans_emprise_physique: !!o.sans_emprise_physique,
+    actif: o.actif !== false  // true par défaut
   };
 }
 

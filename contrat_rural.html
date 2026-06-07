@@ -209,6 +209,11 @@
     .ci-complet { background: #dcfce7; color: #166534; }
     .ci-partiel { background: #fef9c3; color: #854d0e; }
     .ci-insuffisant { background: #fee2e2; color: #991b1b; }
+    tr.item-inactif td { opacity: 0.45; font-style: italic; }
+    tr.item-inactif td .badge-inactif { display: inline-block; padding: 2px 7px; border-radius: 10px; background: #e5e7eb; color: #4b5563; font-size: 0.68rem; font-weight: 700; margin-left: 4px; font-style: normal; }
+    .checkbox-filter { display: inline-flex; align-items: center; gap: 4px; font-size: 0.82rem; color: #444; cursor: pointer; }
+    .checkbox-filter input { cursor: pointer; }
+    .btn-toggle-actif { font-size: 0.85rem; padding: 3px 7px; }
     .echeancier-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-bottom: 6px; }
     .echeancier-table th { background: #f0f4f8; padding: 5px 8px; text-align: left; font-size: 0.7rem; color: #555; border-bottom: 1px solid #dde1e7; }
     .echeancier-table td { padding: 4px 5px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
@@ -389,6 +394,7 @@
         <option value="en cours">En cours</option>
         <option value="réalisé">Réalisé</option>
       </select></label>
+      <label class="checkbox-filter"><input type="checkbox" id="filter-hide-inactifs" onchange="renderItemsTab()" /> Masquer désactivés</label>
     </div>
     <div class="card">
       <div class="table-wrap">
@@ -565,6 +571,14 @@
         </div>
         <div class="form-row full">
           <div class="form-group"><label>Description de l'item<span class="required-star">*</span></label><input type="text" id="f-item" placeholder="Ex : Rue de l'Exemple" /></div>
+        </div>
+        <div class="form-row full">
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+              <input type="checkbox" id="f-actif" checked />
+              <span><strong>Item actif</strong> — décochez pour exclure cet item des calculs (dépenses, subventions, FCTVA) et du dossier CoR sans le supprimer</span>
+            </label>
+          </div>
         </div>
       </div>
     </details>
@@ -935,7 +949,8 @@ const DEFAULT_ITEM_FIELDS = {
   photos:[], devis:[], pieces_jointes:[],
   date_premier_contrat_prestataire:"", travaux_demarres:false,
   sans_emprise_physique:false,
-  taux_tva:null
+  taux_tva:null,
+  actif:true
 };
 
 const INIT_ITEMS = [
@@ -1140,7 +1155,7 @@ function itemHorsFenetre(item){
 function calcCor(){
   const result={parContrat:{},total:{assiette:0,subvention:0,reste:0,mou:0}};
   state.contrats.forEach(c=>{
-    const items=state.items.filter(i=>i.contrat_id===c.id);
+    const items=state.items.filter(i=>i.contrat_id===c.id&&i.actif!==false);
     const assiette=items.reduce((s,i)=>s+i.cout_ht,0);
     const assietteEff=Math.min(assiette,c.plafond);
     const subvention=Math.round(assietteEff*c.taux);
@@ -1156,10 +1171,10 @@ function calcCor(){
 }
 
 function subvItem(item){
-  if(!item.contrat_id)return 0;
+  if(!item.contrat_id||item.actif===false)return 0;
   const c=getContrat(item.contrat_id);
   if(!c)return 0;
-  const items=state.items.filter(i=>i.contrat_id===c.id);
+  const items=state.items.filter(i=>i.contrat_id===c.id&&i.actif!==false);
   const assiette=items.reduce((s,i)=>s+i.cout_ht,0);
   const teff=assiette>c.plafond?c.plafond/assiette:1;
   return item.cout_ht*teff*c.taux;
@@ -1167,7 +1182,7 @@ function subvItem(item){
 
 function itemTva(item){return item.taux_tva??state.parametres.taux_tva_defaut??0.10;}
 function fctvaItem(item){
-  if(!item.fctva||item.cout_ht<=0)return 0;
+  if(!item.fctva||item.cout_ht<=0||item.actif===false)return 0;
   return item.cout_ht*(state.parametres.taux_fctva??0.16404);
 }
 
@@ -1215,11 +1230,12 @@ function calcPlan(){
     state.contrats.forEach(c=>pl[a].subv_par_contrat[c.id]=0);
   });
   for(const item of state.items){
+    if(item.actif===false)continue;
     const a=item.annee_depense;
     if(ANNEES.includes(a)&&item.cout_ht>0){const ttc=item.cout_ht*(1+itemTva(item));pl[a].travaux+=ttc;pl[a].travaux_ht+=item.cout_ht;pl[a].tcat[item.categorie]=(pl[a].tcat[item.categorie]||0)+ttc;}
   }
   for(const item of state.items){
-    if(!item.contrat_id)continue;
+    if(!item.contrat_id||item.actif===false)continue;
     const sv=subvItem(item);if(sv<=0)continue;
     const acompte=sv*(item.acompte_pct||0)/100;
     const solde=sv-acompte;
@@ -1231,7 +1247,7 @@ function calcPlan(){
     if(ANNEES.includes(as)){pl[as].subv+=solde;pl[as].subv_par_contrat[item.contrat_id]=(pl[as].subv_par_contrat[item.contrat_id]||0)+solde;}
   }
   for(const item of state.items){
-    if(!item.fctva||item.cout_ht<=0)continue;
+    if(!item.fctva||item.cout_ht<=0||item.actif===false)continue;
     const af=item.annee_depense+1;
     if(ANNEES.includes(af))pl[af].fctva+=fctvaItem(item);
   }
@@ -1320,6 +1336,8 @@ function renderItemsTab(){
   if(fs)items=items.filter(i=>i.statut===fs);
   if(fcontVal==="none")items=items.filter(i=>!i.contrat_id);
   else if(fcontVal)items=items.filter(i=>i.contrat_id===fcontVal);
+  const hideInactifs=document.getElementById("filter-hide-inactifs")?.checked;
+  if(hideInactifs)items=items.filter(i=>i.actif!==false);
 
   const statutOrd={'à valider':0,'en cours':1,'validé':2,'réalisé':3};
   const sortKey=(it)=>{switch(itemSort.col){
@@ -1348,10 +1366,15 @@ function renderItemsTab(){
 
   const dossierBadge=it=>{const c=calcItemCompletude(it);return c.niveau==="complet"?`<span title="Dossier complet (${c.pct}%)">🟢</span>`:c.niveau==="partiel"?`<span title="Dossier partiel (${c.pct}%)">🟡</span>`:`<span title="Dossier insuffisant (${c.pct}%)">🔴</span>`;};
   document.getElementById("items-tbody").innerHTML=
-    items.map(it=>`<tr>
+    items.map(it=>{
+      const inactif=it.actif===false;
+      const badgeInactif=inactif?'<span class="badge-inactif">🚫 Désactivé</span>':'';
+      const toggleLabel=inactif?'Réactiver':'Désactiver';
+      const toggleIcon=inactif?'👁':'🚫';
+      return`<tr class="${inactif?'item-inactif':''}">
       <td>${esc(it.categorie)}</td>
-      <td title="${esc(it.notes)}">${esc(it.item)}${it.notes?" 📝":""}</td>
-      <td class="amount" style="${!it.devis?.length?'color:#c62828;font-weight:600':''}" title="${!it.devis?.length?'Aucun devis associé — montant non justifié':''}">${fmt(it.cout_ht)}${!it.devis?.length?' ⚠':''}</td>
+      <td title="${esc(it.notes)}">${esc(it.item)}${it.notes?" 📝":""}${badgeInactif}</td>
+      <td class="amount" style="${!inactif&&!it.devis?.length?'color:#c62828;font-weight:600':''}" title="${!it.devis?.length?'Aucun devis associé — montant non justifié':''}">${fmt(it.cout_ht)}${!inactif&&!it.devis?.length?' ⚠':''}</td>
       <td style="text-align:center;font-size:0.82rem">${(itemTva(it)*100).toFixed(0)}%</td>
       <td style="text-align:center">${it.annee_depense||"—"}</td>
       <td>${badgeCont(it)}</td>
@@ -1361,21 +1384,26 @@ function renderItemsTab(){
       <td><span class="statut-badge ${statCls(it.statut)}">${statLabel(it.statut)}</span></td>
       <td style="text-align:center;font-size:1rem">${dossierBadge(it)}</td>
       <td><div class="action-btns">
+        <button class="btn btn-outline btn-sm btn-toggle-actif" onclick="toggleActif('${it.id}')" title="${toggleLabel}">${toggleIcon}</button>
         <button class="btn btn-outline btn-sm" onclick="openItemModal('${it.id}')">✏</button>
         <button class="btn btn-danger btn-sm" onclick="delItem('${it.id}')">🗑</button>
       </div></td>
-    </tr>`).join("")
-    +`<tr class="total-row">
-      <td colspan="2">TOTAL (${items.length} items)</td>
-      <td class="amount">${fmt(items.reduce((s,i)=>s+i.cout_ht,0))}</td>
+    </tr>`;}).join("")
+    +(()=>{
+      const actifsItems=items.filter(i=>i.actif!==false);
+      const nbInactifs=items.length-actifsItems.length;
+      const labelInactifs=nbInactifs>0?` <span style="color:#666;font-weight:400">(+${nbInactifs} désactivé${nbInactifs>1?'s':''})</span>`:'';
+      return`<tr class="total-row">
+      <td colspan="2">TOTAL (${actifsItems.length} actif${actifsItems.length>1?'s':''})${labelInactifs}</td>
+      <td class="amount">${fmt(actifsItems.reduce((s,i)=>s+i.cout_ht,0))}</td>
       <td style="text-align:center;font-size:0.73rem">—</td>
       <td></td>
-      <td style="font-size:0.73rem">CoR: ${fmt(items.filter(i=>i.contrat_id).reduce((s,i)=>s+i.cout_ht,0))}</td>
-      <td class="amount" title="Subvention totale tous items CoR (hors filtre)">${fmt(Math.round(state.items.filter(i=>i.contrat_id).reduce((s,i)=>s+subvItem(i),0)))}</td>
+      <td style="font-size:0.73rem">CoR: ${fmt(actifsItems.filter(i=>i.contrat_id).reduce((s,i)=>s+i.cout_ht,0))}</td>
+      <td class="amount" title="Subvention totale items CoR actifs (hors filtre)">${fmt(Math.round(state.items.filter(i=>i.contrat_id&&i.actif!==false).reduce((s,i)=>s+subvItem(i),0)))}</td>
       <td></td>
-      <td class="amount">${fmt(Math.round(items.reduce((s,i)=>s+fctvaItem(i),0)))}</td>
+      <td class="amount">${fmt(Math.round(actifsItems.reduce((s,i)=>s+fctvaItem(i),0)))}</td>
       <td colspan="2"></td>
-    </tr>`;
+    </tr>`;})();
 }
 
 /* ---- Render Contrats ---- */
@@ -1550,7 +1578,7 @@ function renderChartsTab(){
 
   const subvParContrat=state.contrats.map(c=>({
     label:`Subv. ${c.nom}`,
-    value:Math.round(state.items.filter(i=>i.contrat_id===c.id).reduce((s,i)=>s+subvItem(i),0)),
+    value:Math.round(state.items.filter(i=>i.contrat_id===c.id&&i.actif!==false).reduce((s,i)=>s+subvItem(i),0)),
     color:c.couleur
   }));
   const tfc=Math.round(state.items.reduce((s,i)=>s+fctvaItem(i),0));
@@ -1629,6 +1657,7 @@ function openItemModal(id){
   document.getElementById("f-taux-tva").value=it&&it.taux_tva!=null?(it.taux_tva*100).toFixed(1):((state.parametres.taux_tva_defaut??0.10)*100).toFixed(1);
   document.getElementById("f-statut").value=it?it.statut:"à valider";
   document.getElementById("f-fctva").checked=it?it.fctva:true;
+  document.getElementById("f-actif").checked=it?(it.actif!==false):true;
   document.getElementById("f-acompte-pct").value=it?(it.acompte_pct||0):0;
   document.getElementById("f-notes").value=it?it.notes:"";
 
@@ -1753,7 +1782,7 @@ function updateSubvPreview(){
   if(!c)return;
   const cout=parseFloat(document.getElementById("f-cout").value)||0;
   const editId=document.getElementById("edit-item-id").value;
-  const corTot=state.items.filter(i=>i.contrat_id===contratId&&i.id!==editId).reduce((s,i)=>s+i.cout_ht,0)+cout;
+  const corTot=state.items.filter(i=>i.contrat_id===contratId&&i.id!==editId&&i.actif!==false).reduce((s,i)=>s+i.cout_ht,0)+cout;
   const teff=corTot>c.plafond?c.plafond/corTot:1;
   const sv=cout*teff*c.taux;
   document.getElementById("subv-preview").innerHTML=`Subvention ${c.nom} estimée : <strong>${fmt(Math.round(sv))}</strong>${corTot>c.plafond?` (écrêtage, assiette ${fmt(Math.round(corTot))})` :""}`;
@@ -1783,6 +1812,7 @@ function saveItem(){
     acompte_pct:ap,
     annee_acompte:ap>0?document.getElementById("f-annee-acompte").value:null,
     fctva:document.getElementById("f-fctva").checked,
+    actif:document.getElementById("f-actif").checked,
     taux_tva:(()=>{const v=parseFloat(document.getElementById("f-taux-tva").value);return isNaN(v)?null:v/100;})(),
     statut:document.getElementById("f-statut").value,
     notes:document.getElementById("f-notes").value.trim(),
@@ -1819,6 +1849,12 @@ function saveItem(){
   if(id){const i=state.items.findIndex(x=>x.id===id);if(i>=0)state.items[i]=it;else state.items.push(it);}
   else{state.items.push(it);}
   closeModal("modal-item");renderAll();saveState();
+}
+function toggleActif(id){
+  const it=state.items.find(i=>i.id===id);
+  if(!it)return;
+  it.actif=it.actif===false;
+  renderAll();saveState();
 }
 function delItem(id){
   const it=state.items.find(i=>i.id===id);
@@ -2249,7 +2285,7 @@ function calcChecklist(contratId){
   contratId=contratId||getActiveDossierContratId();
   const c=state.commune;
   const eng=state.parametres.engagements||{};
-  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId&&i.actif!==false);
   const check=(ok,warn,manquants,piece,source,lien)=>({piece,statut:ok?"ok":warn?"warn":"ko",source,lien,manquants:ok?[]:manquants});
 
   const items=[
@@ -2506,7 +2542,7 @@ function buildDossierPDF(contratId){
   // Section 3 : Programme
   newPage();
   h1(`3. Programme des opérations — ${contrat?.nom||"CoR"}`);
-  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId&&i.actif!==false);
   itemsCor.forEach((it,idx)=>{
     sp(2);h2(`Opération ${idx+1} : ${it.item}`);
     kv("Catégorie",it.categorie);kv("Contrat",getContrat(it.contrat_id)?.nom||it.contrat_id);
@@ -2573,7 +2609,7 @@ function buildCourrierCCPL(contratId){
   doc.setFont(undefined,"normal");
   const corps=`Madame, Monsieur le Président,\n\nConformément aux dispositions réglementaires applicables aux Contrats Ruraux de la Région Île-de-France et du Département de l'Essonne, la commune de ${c.nom} a l'honneur de vous informer de sa candidature au ${contrat?.nom||"Contrat Rural"}.\n\nLe programme d'investissement envisagé porte sur les opérations suivantes :`;
   doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
-  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId&&i.actif!==false);
   itemsCor.forEach((it,idx)=>{
     const cv=getContrat(it.contrat_id);
     const line=`${idx+1}. ${it.item} — ${fmt(it.cout_ht)} HT (${cv?.nom||""}, ${it.annee_depense})`;
@@ -2609,7 +2645,7 @@ function buildCourrierDDFiP(contratId){
   doc.text(obj,m,y);y+=obj.length*5+8;doc.setFont(undefined,"normal");
   const corps=`Madame, Monsieur le Directeur,\n\nLa commune de ${c.nom} envisage de présenter un dossier de candidature au ${contrat?.nom||"Contrat Rural"} auprès de la Région Île-de-France et du Département de l'Essonne.\n\nConformément à la réglementation en vigueur, nous sollicitons votre avis sur les opérations suivantes :`;
   doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
-  const itemsCor=state.items.filter(i=>i.contrat_id===contratId);
+  const itemsCor=state.items.filter(i=>i.contrat_id===contratId&&i.actif!==false);
   itemsCor.forEach((it,idx)=>{
     const cv=getContrat(it.contrat_id);
     [`${idx+1}. ${it.categorie} — ${it.item} : ${fmt(it.cout_ht)} HT`,
@@ -2657,7 +2693,7 @@ async function exporterZIP(){
   zip.file(`dossier_${corSlug}_${nom}_${d}.pdf`,buildDossierPDF(cid).output("arraybuffer"));
   zip.file(`courrier_CCPL_${corSlug}_${nom}_${d}.pdf`,buildCourrierCCPL(cid).output("arraybuffer"));
   zip.file(`courrier_DDFiP_${corSlug}_${nom}_${d}.pdf`,buildCourrierDDFiP(cid).output("arraybuffer"));
-  const itemsCor=state.items.filter(i=>i.contrat_id===cid);
+  const itemsCor=state.items.filter(i=>i.contrat_id===cid&&i.actif!==false);
   const readme=[
     `DOSSIER DE CANDIDATURE — ${(contrat?.nom||"CONTRAT RURAL").toUpperCase()}`,
     `Commune de ${c.nom} (${c.code_postal})`,
