@@ -1009,7 +1009,7 @@ const INIT_CATEGORIES = ["Routes","Éclairage","Mairie divers","Cour Oasis","Éc
 var state = {
   version:"3.0",
   commune:JSON.parse(JSON.stringify(DEFAULT_COMMUNE)),
-  contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:""}],
+  contrats:[{id:"cor1",nom:"CoR 1",couleur:"#2e7d32",annee_debut:2026,annee_fin:2031,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:"",engagements:{}}],
   parametres:{taux_fctva:0.16404,taux_tva_defaut:0.10,tresorerie_initiale:0,dette_existante:Object.fromEntries(ANNEES.map(a=>[a,0])),engagements:{}},
   categories:[...INIT_CATEGORIES],
   items:JSON.parse(JSON.stringify(INIT_ITEMS)),
@@ -1045,12 +1045,16 @@ async function saveToServer(){
   }catch(err){console.warn('Serveur hors-ligne:',err.message);return false;}
 }
 
-async function loadFromServer(){
+// Retourne {ok:true,data} (data=null si le fichier n'existe pas encore)
+// ou {ok:false,data:null} si le serveur est injoignable / en erreur.
+// La distinction est essentielle : "pas de fichier" ≠ "erreur transitoire".
+async function loadFromServer(user){
+  const u=(user!==undefined)?user:(state.ui.userName||'');
   try{
-    const resp=await fetch(API_URL+userParam(),{headers:{'X-Token':API_TOKEN}});
-    if(!resp.ok)return null;
-    return await resp.json();
-  }catch(err){console.warn('Serveur hors-ligne:',err.message);return null;}
+    const resp=await fetch(API_URL+`?user=${encodeURIComponent(u)}`,{headers:{'X-Token':API_TOKEN}});
+    if(!resp.ok)return{ok:false,data:null};
+    return{ok:true,data:await resp.json()};
+  }catch(err){console.warn('Serveur hors-ligne:',err.message);return{ok:false,data:null};}
 }
 
 /* ---- Persistance localStorage ---- */
@@ -1094,6 +1098,10 @@ function migrateState(loaded){
     delete loaded.parametres.plafond_cor;
     delete loaded.parametres.taux_cor;
   }
+  // 2.5 Engagements par contrat : hériter de l'ancien format global (parametres.engagements)
+  loaded.contrats.forEach(c=>{
+    if(!c.engagements)c.engagements={...(loaded.parametres?.engagements||{})};
+  });
   // 3. Migrer items (ancien format + enrichissement v3)
   loaded.items=migrateItems(loaded.items).map(it=>({...DEFAULT_ITEM_FIELDS,...it}));
   // 3.5 Split pieces_jointes into photos and devis (backward compatibility)
@@ -1171,9 +1179,9 @@ async function loadState(){
     if(savedUser!==null)state.ui.userName=savedUser;
   }catch(e){}
   // 1. Essayer le serveur en priorité
-  const serverData=await loadFromServer();
-  if(serverData && serverData.items && serverData.parametres){
-    applyMigrated(migrateState(serverData));
+  const server=await loadFromServer();
+  if(server && server.ok && server.data && server.data.items && server.data.parametres){
+    applyMigrated(migrateState(server.data));
     try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}catch(e){}
     return;
   }
@@ -1246,14 +1254,20 @@ function closeUserPicker(){
 async function selectUserFromPicker(name){
   const clean=sanitizeUserName(name);
   if(!clean){alert("Nom invalide.");return;}
+  // Charge le fichier du nouvel utilisateur AVANT de basculer : en cas d'erreur
+  // serveur on annule, sinon on risquerait d'écraser son fichier avec les
+  // données de l'utilisateur précédent.
+  const server=await loadFromServer(clean);
+  if(!server||!server.ok){
+    alert("Serveur injoignable — changement d'utilisateur annulé pour ne pas risquer d'écraser des données. Réessayez.");
+    return;
+  }
   state.ui.userName=clean;
   try{localStorage.setItem("contrat_rural_user",clean);}catch(e){}
-  // Recharge l'état du serveur pour CE nouvel utilisateur
-  const serverData=await loadFromServer();
-  if(serverData&&serverData.items&&serverData.parametres){
-    applyMigrated(migrateState(serverData));
+  if(server.data&&server.data.items&&server.data.parametres){
+    applyMigrated(migrateState(server.data));
   }
-  // Sinon : nouveau fichier, on garde le state courant (sera sauvegardé au prochain Save)
+  // Sinon : fichier réellement inexistant → nouvel utilisateur, on garde le state courant
   document.getElementById("modal-user-picker").classList.remove("open");
   document.body.classList.remove("app-locked");
   updateUserSelectorLabel();
@@ -1290,6 +1304,11 @@ async function manualSave(){
 /* ---- Helpers contrats ---- */
 function getContrat(id){return state.contrats.find(c=>c.id===id)||null;}
 function getActiveDossierContratId(){return state.ui.dossierContratId||state.contrats[0]?.id||'cor1';}
+// Engagements par contrat, avec repli sur l'ancien format global (parametres.engagements)
+function getEngagements(contratId){
+  const c=getContrat(contratId||getActiveDossierContratId());
+  return (c&&c.engagements)||state.parametres.engagements||{};
+}
 
 function itemHorsFenetre(item){
   if(!item.contrat_id)return false;
@@ -1335,34 +1354,41 @@ function fctvaItem(item){
 
 /* ---- Emprunts ---- */
 function annuiteConst(m,r,n){return r===0?m/n:m*r/(1-Math.pow(1+r,-n));}
+// Période p du prêt (p=0..k-1 : différé intérêts seuls ; p=k..k+n-1 : annuité j=p-k).
+// Une période démarre au mois de souscription et chevauche donc deux années civiles.
+function empruntPeriode(emp,p){
+  const r=emp.taux/100,n=emp.duree_ans,k=emp.differe_ans||0;
+  if(p<0||p>=k+n)return{int:0,amort:0};
+  if(p<k)return{int:emp.montant*r,amort:0};
+  const j=p-k;
+  if(emp.type==="annuites_constantes"){
+    const ac=annuiteConst(emp.montant,r,n);
+    let cap=emp.montant;
+    for(let x=0;x<j;x++)cap-=ac-cap*r;
+    const int=cap*r;
+    return{int,amort:Math.min(ac-int,cap)};
+  }
+  const amort=emp.montant/n;
+  return{int:(emp.montant-j*amort)*r,amort};
+}
 function annuiteAn(emp,an){
-  const r=emp.taux/100,n=emp.duree_ans,d=emp.annee_souscription,k=emp.differe_ans||0;
-  if(an<d||an>=d+k+n)return 0;
-  const frac=(an===d)?(13-(emp.mois_souscription||1))/12:1;
-  if(an<d+k)return emp.montant*r*frac;
-  const i=an-(d+k);
-  if(emp.type==="annuites_constantes")return annuiteConst(emp.montant,r,n)*frac;
-  const amort_base=emp.montant/n,cap=emp.montant-i*amort_base;
-  return (amort_base+cap*r)*frac;
+  const m=emp.mois_souscription||1,fs=(13-m)/12,fe=(m-1)/12;
+  const p=an-emp.annee_souscription;
+  const a=empruntPeriode(emp,p),b=empruntPeriode(emp,p-1);
+  return (a.int+a.amort)*fs+(b.int+b.amort)*fe;
 }
 function echeancier(emp){
-  const r=emp.taux/100,n=emp.duree_ans,k=emp.differe_ans||0;
+  const d=emp.annee_souscription,n=emp.duree_ans,k=emp.differe_ans||0;
+  const m=emp.mois_souscription||1,fs=(13-m)/12,fe=(m-1)/12;
+  const lastAn=d+k+n-(fe>0?0:1); // souscription en cours d'année → une année civile de plus
   const rows=[];let cap=emp.montant;
-  const ac=emp.type==="annuites_constantes"?annuiteConst(emp.montant,r,n):null;
-  for(let i=0;i<k;i++){
-    const an=emp.annee_souscription+i;
-    const frac=(i===0)?(13-(emp.mois_souscription||1))/12:1;
-    const int=cap*r*frac;
-    rows.push({an,cap,int,amort:0,ann:int,capFin:cap});
-  }
-  for(let i=0;i<n;i++){
-    const an=emp.annee_souscription+k+i;
-    const frac=(i===0&&k===0)?(13-(emp.mois_souscription||1))/12:1;
-    const int=cap*r*frac;
-    const amort=ac?Math.max(0,ac*frac-int):emp.montant/n*frac;
-    const ann=int+amort;
+  for(let an=d;an<=lastAn;an++){
+    const p=an-d;
+    const a=empruntPeriode(emp,p),b=empruntPeriode(emp,p-1);
+    const int=a.int*fs+b.int*fe;
+    const amort=a.amort*fs+b.amort*fe;
     const capFin=Math.max(0,cap-amort);
-    rows.push({an,cap,int,amort,ann,capFin});
+    rows.push({an,cap,int,amort,ann:int+amort,capFin});
     cap=capFin;
   }
   return rows;
@@ -1390,7 +1416,9 @@ function calcPlan(){
       const aa=parseInt(item.annee_acompte);
       if(ANNEES.includes(aa)){pl[aa].subv+=acompte;pl[aa].subv_par_contrat[item.contrat_id]=(pl[aa].subv_par_contrat[item.contrat_id]||0)+acompte;}
     }
-    const as=parseInt(item.annee_subvention_cor);
+    let as=parseInt(item.annee_subvention_cor);
+    // Anciennes données sans annee_subvention_cor : défaut N+1 (plafonné à la dernière année)
+    if(!ANNEES.includes(as)&&ANNEES.includes(item.annee_depense))as=Math.min(item.annee_depense+1,ANNEES[ANNEES.length-1]);
     if(ANNEES.includes(as)){pl[as].subv+=solde;pl[as].subv_par_contrat[item.contrat_id]=(pl[as].subv_par_contrat[item.contrat_id]||0)+solde;}
   }
   for(const item of state.items){
@@ -1437,7 +1465,7 @@ function renderKPIs(){
     const mouColor=pc.mou<0?"#dc2626":pc.mou<50000?"#e65100":"#2e7d32";
     html+=`<div class="kpi-contrat" style="border-left:4px solid ${c.couleur}">
       <div class="kpi-contrat-header">
-        <span class="kpi-contrat-nom" style="color:${c.couleur}">◉ ${c.nom}</span>
+        <span class="kpi-contrat-nom" style="color:${c.couleur}">◉ ${esc(c.nom)}</span>
         <span class="kpi-contrat-periode">${c.annee_debut}–${c.annee_fin}</span>
       </div>
       <div class="kpi-contrat-jauge">
@@ -1468,7 +1496,7 @@ function renderItemsTab(){
   const fcont=document.getElementById("filter-contrat");
   const prevCont=fcont.value;
   fcont.innerHTML='<option value="">Contrat : Tous</option>'+
-    state.contrats.map(c=>`<option value="${c.id}">${c.nom}</option>`).join("")+
+    state.contrats.map(c=>`<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join("")+
     '<option value="none">⚪ Hors CoR</option>';
   if(prevCont)fcont.value=prevCont;
   const fcontVal=fcont.value;
@@ -1476,7 +1504,7 @@ function renderItemsTab(){
   const cats=state.categories;
   const sel=document.getElementById("filter-cat");
   const prev=sel.value;
-  sel.innerHTML='<option value="">Toutes</option>'+cats.map(c=>`<option value="${c}"${c===prev?" selected":""}>${c}</option>`).join("");
+  sel.innerHTML='<option value="">Toutes</option>'+cats.map(c=>`<option value="${esc(c)}"${c===prev?" selected":""}>${esc(c)}</option>`).join("");
 
   let items=state.items;
   if(fc)items=items.filter(i=>i.categorie===fc);
@@ -1507,8 +1535,8 @@ function renderItemsTab(){
     if(!item.contrat_id)return`<span class="contrat-badge none">—</span>`;
     const c=getContrat(item.contrat_id);
     if(!c)return`<span class="contrat-badge none">?</span>`;
-    const warn=itemHorsFenetre(item)?` <span title="Année hors fenêtre du ${c.nom} (${c.annee_debut}–${c.annee_fin})">⚠️</span>`:'';
-    return`<span class="contrat-badge" style="background:${c.couleur}22;color:${c.couleur}">${c.nom}</span>${warn}`;
+    const warn=itemHorsFenetre(item)?` <span title="Année hors fenêtre du ${esc(c.nom)} (${c.annee_debut}–${c.annee_fin})">⚠️</span>`:'';
+    return`<span class="contrat-badge" style="background:${c.couleur}22;color:${c.couleur}">${esc(c.nom)}</span>${warn}`;
   };
 
   const dossierBadge=it=>{const c=calcItemCompletude(it);return c.niveau==="complet"?`<span title="Dossier complet (${c.pct}%)">🟢</span>`:c.niveau==="partiel"?`<span title="Dossier partiel (${c.pct}%)">🟡</span>`:`<span title="Dossier insuffisant (${c.pct}%)">🔴</span>`;};
@@ -1574,7 +1602,7 @@ function renderContratsTab(){
     const widthPct=(c.annee_fin-c.annee_debut+1)/n*100;
     tlHtml+=`<div class="timeline-row">
       <div class="timeline-bar" style="left:${leftPct}%;width:${widthPct}%;background:${c.couleur}"
-           title="${c.nom} · ${c.annee_debut}–${c.annee_fin} · ${fill}% rempli">${c.nom}</div>
+           title="${esc(c.nom)} · ${c.annee_debut}–${c.annee_fin} · ${fill}% rempli">${esc(c.nom)}</div>
     </div>`;
   });
   tlHtml+=`</div></div>`;
@@ -1587,7 +1615,7 @@ function renderContratsTab(){
     const mouColor=pc.mou<0?"#dc2626":pc.mou<50000?"#e65100":"#2e7d32";
     return`<div class="contrat-card" style="border-top:4px solid ${c.couleur}">
       <div class="contrat-card-header">
-        <h3 style="color:${c.couleur}">◉ ${c.nom}</h3>
+        <h3 style="color:${c.couleur}">◉ ${esc(c.nom)}</h3>
         <div style="display:flex;gap:6px">
           <button class="btn btn-outline btn-sm" onclick="openContratModal('${c.id}')">✏ Modifier</button>
           ${state.contrats.length>1?`<button class="btn btn-danger btn-sm" onclick="deleteContrat('${c.id}')">🗑</button>`:""}
@@ -1624,7 +1652,7 @@ function renderPlanTab(){
     const title=a===2032?' title="Présidentielles 2032"':a===2033?' title="Municipales 2033"':'';
     const actifs=state.contrats.filter(c=>a>=c.annee_debut&&a<=c.annee_fin);
     const dots=actifs.length
-      ?actifs.map(c=>`<span style="width:7px;height:7px;border-radius:50%;background:${c.couleur};display:inline-block;margin:0 1px" title="${c.nom}"></span>`).join("")
+      ?actifs.map(c=>`<span style="width:7px;height:7px;border-radius:50%;background:${c.couleur};display:inline-block;margin:0 1px" title="${esc(c.nom)}"></span>`).join("")
       :`<span style="width:7px;height:7px;border-radius:50%;background:#e5e7eb;display:inline-block"></span>`;
     return`<th class="${cls}"${title}><div>${a}${icon}</div><div style="margin-top:3px;text-align:center">${dots}</div></th>`;
   }).join("")+`<th class="amount">TOTAL</th>`;
@@ -1640,9 +1668,9 @@ function renderPlanTab(){
   h+=row("↳ dont HT",ANNEES.map(a=>pl[a].travaux_ht),"detail-sub-row",20);
   h+=row("↳ dont TVA",ANNEES.map(a=>pl[a].travaux-pl[a].travaux_ht),"detail-sub-row",20);
   const cats=[...new Set(state.items.map(i=>i.categorie))];
-  for(const c of cats){const v=ANNEES.map(a=>pl[a].tcat[c]||0);if(v.some(x=>x>0))h+=row("↳ "+c+" (TTC)",v,"detail-sub-row",20);}
+  for(const c of cats){const v=ANNEES.map(a=>pl[a].tcat[c]||0);if(v.some(x=>x>0))h+=row("↳ "+esc(c)+" (TTC)",v,"detail-sub-row",20);}
   h+=row("▶ Remb. emprunts",ANNEES.map(a=>pl[a].remb),"subsection-row");
-  for(const emp of state.emprunts){const v=ANNEES.map(a=>annuiteAn(emp,a));if(v.some(x=>x>0))h+=row("↳ "+emp.nom,v,"detail-sub-row",20);}
+  for(const emp of state.emprunts){const v=ANNEES.map(a=>annuiteAn(emp,a));if(v.some(x=>x>0))h+=row("↳ "+esc(emp.nom),v,"detail-sub-row",20);}
   const dv=ANNEES.map(a=>pl[a].dette);if(dv.some(x=>x>0))h+=row("↳ Dette existante",dv,"detail-sub-row",20);
   h+=row("TOTAL DÉPENSES",ANNEES.map(a=>pl[a].dep),"total-row");
 
@@ -1650,14 +1678,14 @@ function renderPlanTab(){
 
   if(state.contrats.length===1){
     const c=state.contrats[0];
-    h+=row(`▶ Subvention ${c.nom}`,ANNEES.map(a=>pl[a].subv),"subsection-row");
+    h+=row(`▶ Subvention ${esc(c.nom)}`,ANNEES.map(a=>pl[a].subv),"subsection-row");
   } else {
     const dep=state.ui.planSubvDeploye;
     const chev=dep?"▾":"▸";
     h+=`<tr class="subsection-row"><td><span style="cursor:pointer;user-select:none" onclick="togglePlanSubv()">${chev} Subventions CoR (total)</span></td>${ANNEES.map((a,i)=>`<td class="${tdCls(a)}">${fmtN(Math.round(pl[a].subv))}</td>`).join("")}<td class="amount">${fmtN(Math.round(ANNEES.reduce((s,a)=>s+pl[a].subv,0)))}</td></tr>`;
     if(dep){
       state.contrats.forEach(c=>{
-        h+=row(`↳ dont ${c.nom}`,ANNEES.map(a=>pl[a].subv_par_contrat[c.id]||0),"detail-sub-row",20);
+        h+=row(`↳ dont ${esc(c.nom)}`,ANNEES.map(a=>pl[a].subv_par_contrat[c.id]||0),"detail-sub-row",20);
       });
     }
   }
@@ -1695,7 +1723,7 @@ function renderEmpruntsTab(){
       <tbody>${rows.map(r=>`<tr><td>${r.an}</td><td class="amount">${fmtN(Math.round(r.cap))}</td><td class="amount">${fmtN(Math.round(r.int))}</td><td class="amount">${fmtN(Math.round(r.amort))}</td><td class="amount">${fmtN(Math.round(r.ann))}</td><td class="amount">${fmtN(Math.round(r.capFin))}</td></tr>`).join("")}</tbody>
     </table></div></div></div>`;
     return`<div class="emprunt-row">
-      <div class="emprunt-info"><div class="emprunt-name">${emp.nom}</div>
+      <div class="emprunt-info"><div class="emprunt-name">${esc(emp.nom)}</div>
       <div class="emprunt-details">${fmt(emp.montant)} · ${emp.annee_souscription} (${moisLbl}) · ${emp.duree_ans} ans · ${emp.taux}%${emp.differe_ans?` · différé ${emp.differe_ans} an${emp.differe_ans>1?"s":""}`:""} · annuité ≈ ${al} · ${emp.type==="annuites_constantes"?"Ann. constantes":"Amort. constant"}</div></div>
       <div class="action-btns">
         <button class="btn btn-outline btn-sm" onclick="toggleAmort('${emp.id}')">📋 Échéancier</button>
@@ -1797,7 +1825,7 @@ function openItemModal(id){
   const it=isNew?null:state.items.find(i=>i.id===id);
 
   // Champs existants
-  document.getElementById("f-cat").innerHTML=state.categories.map(c=>`<option value="${c}">${c}</option>`).join("");
+  document.getElementById("f-cat").innerHTML=state.categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
   document.getElementById("f-cat").value=(it&&state.categories.includes(it.categorie))?it.categorie:state.categories[0]||"";
   document.getElementById("f-item").value=it?it.item:"";
   document.getElementById("f-cout").value=it?it.cout_ht:"";
@@ -1822,8 +1850,8 @@ function openItemModal(id){
       const pc=cor.parContrat[c.id]||{mou:0};
       const mouLabel=pc.mou>=0?` · mou : ${fmt(Math.round(pc.mou))}`:" · ⚠️ dépassement";
       return`<label class="contrat-radio" style="border-left:3px solid ${c.couleur}">
-        <input type="radio" name="f-contrat" value="${c.id}" ${contratId===c.id?"checked":""} onchange="onContratChange()">
-        <span style="color:${c.couleur}">◉ ${c.nom} (${c.annee_debut}–${c.annee_fin})${mouLabel}</span>
+        <input type="radio" name="f-contrat" value="${esc(c.id)}" ${contratId===c.id?"checked":""} onchange="onContratChange()">
+        <span style="color:${c.couleur}">◉ ${esc(c.nom)} (${c.annee_debut}–${c.annee_fin})${mouLabel}</span>
       </label>`;
     }).join("");
   document.getElementById("contrat-radios").innerHTML=radiosHtml;
@@ -2019,7 +2047,7 @@ function renderCategoriesModal(){
     const count=state.items.filter(it=>it.categorie===cat).length;
     const canDel=count===0;
     return `<tr style="border-bottom:1px solid #f0f0f0">
-      <td style="padding:6px 8px"><input type="text" value="${cat.replace(/"/g,'&quot;')}"
+      <td style="padding:6px 8px"><input type="text" value="${esc(cat)}"
         style="width:100%;border:1px solid #ddd;border-radius:4px;padding:4px 8px;font-size:.9rem"
         onblur="renameCategorie(${i},this.value.trim())"
         onkeydown="if(event.key==='Enter')this.blur()"></td>
@@ -2104,7 +2132,7 @@ function saveContrat(){
   closeModal("modal-contrat");saveState();renderAll();
 }
 function addSecondContrat(){
-  state.contrats.push({id:"cor2",nom:"CoR 2",couleur:"#1565c0",annee_debut:2030,annee_fin:2033,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:""});
+  state.contrats.push({id:"cor2",nom:"CoR 2",couleur:"#1565c0",annee_debut:2030,annee_fin:2033,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:"",engagements:{}});
   saveState();renderAll();
 }
 function deleteContrat(id){
@@ -2165,7 +2193,7 @@ async function renderElusTab(){
   const moi=state.ui.userName||'';
   if(!moi){
     el.innerHTML=`<div style="padding:16px;background:#fff3cd;border-radius:8px;border:1px solid #ffc107">
-      ⚠️ Définissez votre nom dans <button class="btn btn-outline btn-sm" onclick="openParamsModal()">⚙ Paramètres</button> pour activer votre version personnelle.
+      ⚠️ Choisissez votre nom d'utilisateur avec le bouton <button class="btn btn-outline btn-sm" onclick="openUserPicker(false)">👤 Choisir un utilisateur</button> pour activer votre version personnelle.
     </div>`;
     return;
   }
@@ -2185,9 +2213,9 @@ async function renderElusTab(){
     for(const f of list){
       const estMoi=f.user===moi;
       html+=`<tr style="border-top:1px solid #e8edf2">
-        <td style="padding:10px 14px;font-weight:${estMoi?'700':'400'}">${f.label}${estMoi?' <span style="font-size:.7rem;color:#2e7d32">(moi)</span>':''}</td>
+        <td style="padding:10px 14px;font-weight:${estMoi?'700':'400'}">${esc(f.label)}${estMoi?' <span style="font-size:.7rem;color:#2e7d32">(moi)</span>':''}</td>
         <td style="padding:10px 14px;color:#555">${fmt(f.lastModified)}</td>
-        <td style="padding:10px 14px;text-align:right">${estMoi?'—':`<button class="btn btn-outline btn-sm" onclick="dupliquerFichier('${f.user}')">⬇ Dupliquer</button>`}</td>
+        <td style="padding:10px 14px;text-align:right">${estMoi?'—':`<button class="btn btn-outline btn-sm" onclick="dupliquerFichier('${esc(f.user)}')">⬇ Dupliquer</button>`}</td>
       </tr>`;
     }
     html+='</tbody></table>';
@@ -2204,11 +2232,13 @@ async function dupliquerFichier(fromUser){
     const resp=await fetch(`${API_URL}?action=copy&from=${encodeURIComponent(fromUser)}&to=${encodeURIComponent(moi)}`,
       {method:'POST',headers:{'X-Token':API_TOKEN}});
     if(!resp.ok)throw new Error('HTTP '+resp.status);
-    const serverData=await loadFromServer();
-    if(serverData&&serverData.items&&serverData.parametres){
-      applyMigrated(migrateState(serverData));
+    const server=await loadFromServer();
+    if(server&&server.ok&&server.data&&server.data.items&&server.data.parametres){
+      applyMigrated(migrateState(server.data));
       saveState();renderAll();
       alert(`Fichier de "${label}" chargé ✓`);
+    }else{
+      alert("Fichier copié sur le serveur, mais rechargement impossible — rechargez la page.");
     }
   }catch(err){alert('Erreur : '+err.message);}
 }
@@ -2364,8 +2394,15 @@ function checkEcheancierBalance(){
 
 /* ===== ZONE DOSSIER CoR ===== */
 function saveEngagement(key,val){
-  if(!state.parametres.engagements)state.parametres.engagements={};
-  state.parametres.engagements[key]=val;
+  const c=getContrat(getActiveDossierContratId());
+  if(c){
+    // Première écriture : hériter de l'ancien format global pour ne rien perdre
+    if(!c.engagements)c.engagements={...(state.parametres.engagements||{})};
+    c.engagements[key]=val;
+  }else{
+    if(!state.parametres.engagements)state.parametres.engagements={};
+    state.parametres.engagements[key]=val;
+  }
   saveState();
   if(document.getElementById("tab-dossier").classList.contains("active"))renderDossierTab();
 }
@@ -2382,9 +2419,9 @@ function renderDossierTab(){
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
           <span style="font-weight:600;color:#555">Contrat concerné :</span>
           ${state.contrats.map(c=>`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600">
-            <input type="radio" name="dossier-cor-radio" value="${c.id}" ${state.ui.dossierContratId===c.id?"checked":""}
+            <input type="radio" name="dossier-cor-radio" value="${esc(c.id)}" ${state.ui.dossierContratId===c.id?"checked":""}
               onchange="state.ui.dossierContratId=this.value;saveState();renderDossierTab()">
-            <span style="color:${c.couleur}">${c.nom}</span>
+            <span style="color:${c.couleur}">${esc(c.nom)}</span>
             <span style="font-size:.8rem;color:#888;font-weight:400">(${c.annee_debut}–${c.annee_fin})</span>
           </label>`).join("")}
         </div>
@@ -2395,8 +2432,8 @@ function renderDossierTab(){
   const titleEl=document.getElementById("dossier-checklist-title");
   if(titleEl)titleEl.textContent=`📋 Checklist — Dossier ${contratActif?.nom||"CoR"}`;
 
-  // Remplir les checkboxes engagements
-  const eng=state.parametres.engagements||{};
+  // Remplir les checkboxes engagements (propres au contrat sélectionné)
+  const eng=getEngagements(state.ui.dossierContratId);
   const chks=[
     ["eng-duree","duree_3ans"],["eng-fonct","frais_fonctionnement"],
     ["eng-nc","non_commencement"],["eng-dest","maintien_destination"],
@@ -2422,8 +2459,8 @@ function renderDossierTab(){
     tbody.innerHTML=items.map(it=>{
       const icon=it.statut==="ok"?`<span class="statut-ok">✅</span>`:it.statut==="warn"?`<span class="statut-warn">⚠️</span>`:`<span class="statut-ko">❌</span>`;
       const link=it.lien?`<span class="checklist-link" onclick="${it.lien}">${it.source}</span>`:it.source;
-      const manq=it.manquants?.length?`<div class="manquants-list">${it.manquants.join(" · ")}</div>`:"";
-      return`<tr><td>${it.piece}</td><td style="text-align:center">${icon}</td><td>${link}</td><td>${manq}</td></tr>`;
+      const manq=it.manquants?.length?`<div class="manquants-list">${it.manquants.map(esc).join(" · ")}</div>`:"";
+      return`<tr><td>${esc(it.piece)}</td><td style="text-align:center">${icon}</td><td>${link}</td><td>${manq}</td></tr>`;
     }).join("");
   }
 }
@@ -2431,7 +2468,7 @@ function renderDossierTab(){
 function calcChecklist(contratId){
   contratId=contratId||getActiveDossierContratId();
   const c=state.commune;
-  const eng=state.parametres.engagements||{};
+  const eng=getEngagements(contratId);
   const itemsCor=state.items.filter(i=>i.contrat_id===contratId&&i.actif!==false);
   const check=(ok,warn,manquants,piece,source,lien)=>({piece,statut:ok?"ok":warn?"warn":"ko",source,lien,manquants:ok?[]:manquants});
 
@@ -2456,7 +2493,7 @@ function calcChecklist(contratId){
     })(),
     (()=>{return{piece:"Plan de financement pluriannuel",statut:"ok",source:"Onglet Plan de financement",lien:"switchTab('plan',document.querySelector('[onclick*=plan]'))",manquants:[]};})(),
     (()=>{
-      const phases=state.items.flatMap(i=>i.echeancier_phases||[]);
+      const phases=itemsCor.flatMap(i=>i.echeancier_phases||[]);
       const ok=phases.length>0;
       return check(ok,false,ok?[]:["Aucune phase d'échéancier renseignée dans les fiches items"],"Échéancier global des opérations","Onglet Items (fiches)","switchTab('items',document.querySelector('[onclick*=items]'))");
     })(),
@@ -2517,13 +2554,14 @@ function renderAttachedFiles(files, containerId){
   div.innerHTML=files.map(f=>{
     const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f);
     const url=`uploads/${encodeURIComponent(f)}`;
-    const label=f.replace(/^[^_]+_[a-f0-9]{8}_/,'');
-    return`<div class="fichier-item" data-name="${f}">
+    // Format actuel : itemId_photos|devis_hash8_nom — ancien format : itemId_hash8_nom
+    const label=f.replace(/^[^_]+_(?:photos|devis)_[a-f0-9]{8}_/,'').replace(/^[^_]+_[a-f0-9]{8}_/,'');
+    return`<div class="fichier-item" data-name="${esc(f)}">
       ${isImg
-        ?`<a href="${url}" target="_blank"><img src="${url}" class="fichier-thumb" alt="${label}" onerror="this.style.display='none'"></a>`
-        :`<a href="${url}" target="_blank" title="Ouvrir ${label}"><span class="fichier-icon">📄</span></a>`}
-      <span class="fichier-name" title="${label}">${label}</span>
-      <button type="button" class="fichier-del" onclick="deleteFichier('${f}',this.closest('.fichier-item'))" title="Supprimer">✕</button>
+        ?`<a href="${url}" target="_blank"><img src="${url}" class="fichier-thumb" alt="${esc(label)}" onerror="this.style.display='none'"></a>`
+        :`<a href="${url}" target="_blank" title="Ouvrir ${esc(label)}"><span class="fichier-icon">📄</span></a>`}
+      <span class="fichier-name" title="${esc(label)}">${esc(label)}</span>
+      <button type="button" class="fichier-del" onclick="deleteFichier(this.closest('.fichier-item'))" title="Retirer de l'item">✕</button>
     </div>`;
   }).join('');
 }
@@ -2542,6 +2580,7 @@ function getDevisFromUI(){
 
 async function uploadItemFiles(input, fileType='photos'){
   if(!input.files.length)return;
+  const nbSelectionnes=input.files.length;
   const progressId=fileType==='photos'?'f-photos-upload-progress':'f-devis-upload-progress';
   const progress=document.getElementById(progressId);
   const itemId=document.getElementById('edit-item-id').value||'tmp';
@@ -2566,8 +2605,14 @@ async function uploadItemFiles(input, fileType='photos'){
       renderAttachedFiles([...getDevisFromUI(),...(data.uploaded||[])],'f-devis-list');
     }
     refreshItemManquesAlert();
-    progress.textContent=`✓ ${data.uploaded?.length||0} fichier(s) envoyé(s)`;
-    setTimeout(()=>{progress.style.display='none';},2500);
+    const nbEnvoyes=data.uploaded?.length||0;
+    if(nbEnvoyes===nbSelectionnes){
+      progress.textContent=`✓ ${nbEnvoyes} fichier(s) envoyé(s)`;
+      setTimeout(()=>{progress.style.display='none';},2500);
+    }else{
+      progress.textContent=`⚠ ${nbEnvoyes}/${nbSelectionnes} envoyé(s) — fichier(s) refusé(s) (type non accepté ou > 10 Mo)`;
+      setTimeout(()=>{progress.style.display='none';},6000);
+    }
   }catch(e){
     progress.textContent='⚠ Erreur réseau';
     setTimeout(()=>{progress.style.display='none';},3000);
@@ -2591,12 +2636,10 @@ function refreshItemManquesAlert(photosCount,devisCount){
   el.innerHTML=`<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:8px 12px;font-size:.85rem;color:#856404">${manques.join(' &nbsp;·&nbsp; ')}</div>`;
 }
 
-async function deleteFichier(name,el){
-  el.style.opacity='0.4';
-  try{
-    const resp=await fetch('api/delete_file.php',{method:'POST',headers:{'X-Token':API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({name})});
-    if(!resp.ok){el.style.opacity='1';return;}
-  }catch(e){el.style.opacity='1';return;}
+// Retire le fichier de l'item (effectif à l'enregistrement de la fiche).
+// Le fichier physique n'est PAS supprimé du serveur : les fichiers dupliqués
+// entre élus partagent les mêmes uploads, et Annuler doit rester sans effet.
+function deleteFichier(el){
   el.remove();
   const photosList=document.getElementById('f-photos-list');
   if(photosList&&!photosList.querySelectorAll('.fichier-item[data-name]').length)photosList.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';
@@ -2675,7 +2718,7 @@ function buildDossierPDF(contratId){
   // Section 2 : Engagements
   newPage();
   h1("2. Engagements du bénéficiaire");
-  const eng=state.parametres.engagements||{};
+  const eng=getEngagements(contratId);
   [["duree_3ans","Réalisation dans un délai de 5 ans après approbation du contrat"],
    ["frais_fonctionnement","Prise en charge des frais de fonctionnement et d'entretien"],
    ["non_commencement","Non-commencement des travaux avant approbation"],
@@ -2742,6 +2785,8 @@ function buildCourrierCCPL(contratId){
   const maire=`${c.maire?.prenom||""} ${c.maire?.nom||"Le Maire"}`.trim();
   const addr=[c.adresse_mairie?.voie,c.adresse_mairie?.cp,c.adresse_mairie?.ville].filter(Boolean).join(", ");
   let y=25;const m=25,pw=210,mw=pw-2*m;
+  const pageBreak=(need=5)=>{if(y+need>282){doc.addPage();y=25;}};
+  const put=(l,x)=>{pageBreak();doc.text(l,x??m,y);y+=5;};
   doc.setFontSize(11);doc.setFont(undefined,"bold");doc.text(`Mairie de ${c.nom}`,m,y);y+=6;
   doc.setFont(undefined,"normal");doc.setFontSize(10);
   if(addr){doc.text(addr,m,y);y+=5;}
@@ -2755,18 +2800,18 @@ function buildCourrierCCPL(contratId){
   doc.text(obj,m,y);y+=obj.length*5+8;
   doc.setFont(undefined,"normal");
   const corps=`Madame, Monsieur le Président,\n\nConformément aux dispositions réglementaires applicables aux Contrats Ruraux de la Région Île-de-France et du Département de l'Essonne, la commune de ${c.nom} a l'honneur de vous informer de sa candidature au ${contrat?.nom||"Contrat Rural"}.\n\nLe programme d'investissement envisagé porte sur les opérations suivantes :`;
-  doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
+  doc.splitTextToSize(corps,mw).forEach(l=>put(l));y+=3;
   const itemsCor=state.items.filter(i=>i.contrat_id===contratId&&i.actif!==false);
   itemsCor.forEach((it,idx)=>{
     const cv=getContrat(it.contrat_id);
     const line=`${idx+1}. ${it.item} — ${fmt(it.cout_ht)} HT (${cv?.nom||""}, ${it.annee_depense})`;
-    doc.splitTextToSize(line,mw-8).forEach(l=>{doc.text(l,m+5,y);y+=5;});
+    doc.splitTextToSize(line,mw-8).forEach(l=>put(l,m+5));
   });
   const total=itemsCor.reduce((s,i)=>s+i.cout_ht,0);
-  y+=3;doc.setFont(undefined,"bold");doc.text(`Montant total : ${fmt(Math.round(total))} HT`,m,y);y+=8;doc.setFont(undefined,"normal");
+  y+=3;pageBreak(10);doc.setFont(undefined,"bold");doc.text(`Montant total : ${fmt(Math.round(total))} HT`,m,y);y+=8;doc.setFont(undefined,"normal");
   const fin="Nous restons à votre disposition pour tout renseignement complémentaire.\n\nVeuillez agréer, Madame, Monsieur le Président, l'expression de nos salutations distinguées.";
-  doc.splitTextToSize(fin,mw).forEach(l=>{doc.text(l,m,y);y+=5;});
-  y+=12;doc.text(maire,m,y);
+  doc.splitTextToSize(fin,mw).forEach(l=>put(l));
+  y+=12;pageBreak(10);doc.text(maire,m,y);
   return doc;
 }
 
@@ -2780,6 +2825,8 @@ function buildCourrierDDFiP(contratId){
   const maire=`${c.maire?.prenom||""} ${c.maire?.nom||"Le Maire"}`.trim();
   const addr=[c.adresse_mairie?.voie,c.adresse_mairie?.cp,c.adresse_mairie?.ville].filter(Boolean).join(", ");
   let y=25;const m=25,pw=210,mw=pw-2*m;
+  const pageBreak=(need=5)=>{if(y+need>282){doc.addPage();y=25;}};
+  const put=(l,x)=>{pageBreak();doc.text(l,x??m,y);y+=5;};
   doc.setFontSize(11);doc.setFont(undefined,"bold");doc.text(`Mairie de ${c.nom}`,m,y);y+=6;
   doc.setFont(undefined,"normal");doc.setFontSize(10);
   if(addr){doc.text(addr,m,y);y+=5;}
@@ -2791,19 +2838,20 @@ function buildCourrierDDFiP(contratId){
   const obj=doc.splitTextToSize("Objet : Demande d'avis — opérations subventionnées au titre du Contrat Rural",mw);
   doc.text(obj,m,y);y+=obj.length*5+8;doc.setFont(undefined,"normal");
   const corps=`Madame, Monsieur le Directeur,\n\nLa commune de ${c.nom} envisage de présenter un dossier de candidature au ${contrat?.nom||"Contrat Rural"} auprès de la Région Île-de-France et du Département de l'Essonne.\n\nConformément à la réglementation en vigueur, nous sollicitons votre avis sur les opérations suivantes :`;
-  doc.splitTextToSize(corps,mw).forEach(l=>{doc.text(l,m,y);y+=5;});y+=3;
+  doc.splitTextToSize(corps,mw).forEach(l=>put(l));y+=3;
   const itemsCor=state.items.filter(i=>i.contrat_id===contratId&&i.actif!==false);
   itemsCor.forEach((it,idx)=>{
     const cv=getContrat(it.contrat_id);
+    pageBreak(12); // garder les 2 lignes de l'opération sur la même page
     [`${idx+1}. ${it.categorie} — ${it.item} : ${fmt(it.cout_ht)} HT`,
      `   Subvention CoR sollicitée : ${fmt(Math.round(subvItem(it)))} (${cv?.nom||""})`
-    ].forEach(line=>{doc.splitTextToSize(line,mw).forEach(l=>{doc.text(l,m,y);y+=5;});});
+    ].forEach(line=>{doc.splitTextToSize(line,mw).forEach(l=>put(l));});
     y+=2;
   });
   y+=3;
   const fin="Nous tenons à votre disposition tout document complémentaire nécessaire à l'instruction de cette demande.\n\nVeuillez agréer, Madame, Monsieur le Directeur, l'expression de nos salutations distinguées.";
-  doc.splitTextToSize(fin,mw).forEach(l=>{doc.text(l,m,y);y+=5;});
-  y+=12;doc.text(maire,m,y);
+  doc.splitTextToSize(fin,mw).forEach(l=>put(l));
+  y+=12;pageBreak(10);doc.text(maire,m,y);
   return doc;
 }
 
@@ -2862,14 +2910,19 @@ async function exporterZIP(){
   zip.file("README.txt",readme);
   // Inclure les photos et devis uploadés
   const allFiles=[...new Set(itemsCor.flatMap(it=>[...(it.photos||[]),...(it.devis||[])]))];
+  const piecesManquantes=[];
   if(allFiles.length){
     const piecesFolder=zip.folder("pièces_jointes");
     await Promise.all(allFiles.map(async name=>{
       try{
         const r=await fetch(`uploads/${encodeURIComponent(name)}`);
         if(r.ok)piecesFolder.file(name,await r.arrayBuffer());
-      }catch{}
+        else piecesManquantes.push(name);
+      }catch{piecesManquantes.push(name);}
     }));
+  }
+  if(piecesManquantes.length){
+    alert(`⚠ ${piecesManquantes.length} pièce(s) jointe(s) introuvable(s) sur le serveur — NON incluses dans le ZIP :\n\n${piecesManquantes.join("\n")}`);
   }
   const blob=await zip.generateAsync({type:"blob"});
   triggerDownload(URL.createObjectURL(blob),`dossier_${corSlug}_${nom}_${d}.zip`);

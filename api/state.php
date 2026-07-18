@@ -42,7 +42,9 @@ function doBackup($file) {
   if (!file_exists($file)) return;
   if (!is_dir(BACKUP_DIR)) mkdir(BACKUP_DIR, 0750, true);
   copy($file, BACKUP_DIR . date('Y-m-d_His') . '_' . basename($file));
-  $bk = glob(BACKUP_DIR . '*.json'); sort($bk);
+  // Rotation PAR UTILISATEUR : on ne garde que les 10 derniers backups de CE fichier,
+  // sans purger ceux des autres utilisateurs.
+  $bk = glob(BACKUP_DIR . '*_' . basename($file)) ?: []; sort($bk);
   foreach (array_slice($bk, 0, max(0, count($bk) - 10)) as $f) unlink($f);
 }
 
