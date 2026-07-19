@@ -1033,14 +1033,28 @@ function sortCol(col){if(itemSort.col===col)itemSort.dir*=-1;else{itemSort.col=c
 const API_URL   = 'api/state.php';
 const API_TOKEN = 'ANCIEN_TOKEN_RETIRE';
 const userParam = () => `?user=${encodeURIComponent(state.ui.userName||'')}`;
+// Verrouillage optimiste : révision du fichier serveur chargé ('' = pas de fichier).
+// var (pas let) : exposé sur window pour le test runner.
+var serverRev=null;
+var conflitServeur=false;
 
 async function saveToServer(){
+  if(conflitServeur)return false; // ne plus écraser après un conflit détecté
   try{
     // userName n'est pas sérialisé sur le serveur (identité client uniquement)
     const {userName:_ignore, ...uiSansUser}=state.ui||{};
     const data={...state,ui:uiSansUser,lastModified:new Date().toISOString().slice(0,10)};
-    const resp=await fetch(API_URL+userParam(),{method:'POST',headers:{'Content-Type':'application/json','X-Token':API_TOKEN},body:JSON.stringify(data)});
+    const headers={'Content-Type':'application/json','X-Token':API_TOKEN};
+    if(serverRev!==null)headers['X-Base-Rev']=serverRev;
+    const resp=await fetch(API_URL+userParam(),{method:'POST',headers,body:JSON.stringify(data)});
+    if(resp.status===409){
+      conflitServeur=true;
+      alert("⚠ Conflit de sauvegarde : ce dossier a été modifié depuis un autre onglet ou appareil.\n\nVos modifications ne sont plus envoyées au serveur pour ne pas écraser l'autre version.\nRechargez la page pour repartir de la dernière version enregistrée.");
+      return false;
+    }
     if(!resp.ok){const e=await resp.json().catch(()=>({}));console.warn('Sauvegarde serveur échouée:',e.error||resp.status);return false;}
+    const j=await resp.json().catch(()=>({}));
+    if(j&&j.rev!==undefined)serverRev=j.rev;
     return true;
   }catch(err){console.warn('Serveur hors-ligne:',err.message);return false;}
 }
@@ -1053,14 +1067,21 @@ async function loadFromServer(user){
   try{
     const resp=await fetch(API_URL+`?user=${encodeURIComponent(u)}`,{headers:{'X-Token':API_TOKEN}});
     if(!resp.ok)return{ok:false,data:null};
+    if(resp.headers&&resp.headers.get){const r=resp.headers.get('X-State-Rev');if(r!==null)serverRev=r;}
     return{ok:true,data:await resp.json()};
   }catch(err){console.warn('Serveur hors-ligne:',err.message);return{ok:false,data:null};}
 }
 
 /* ---- Persistance localStorage ---- */
-function saveState(){
-  try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}
+// Clé PAR UTILISATEUR : la clé globale historique ("contrat_rural_state")
+// faisait fuiter les données d'un élu vers l'autre sur un même navigateur.
+const stateStorageKey=()=>"contrat_rural_state:"+(state.ui.userName||"");
+function saveLocal(){
+  try{localStorage.setItem(stateStorageKey(),JSON.stringify(state));}
   catch(err){console.error("Erreur sauvegarde locale:",err);}
+}
+function saveState(){
+  saveLocal();
   saveToServer();
 }
 
@@ -1182,11 +1203,16 @@ async function loadState(){
   const server=await loadFromServer();
   if(server && server.ok && server.data && server.data.items && server.data.parametres){
     applyMigrated(migrateState(server.data));
-    try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}catch(e){}
+    try{
+      saveLocal();
+      // Purge de l'ancienne clé globale : partagée entre élus, elle pouvait
+      // faire charger les données d'un autre utilisateur. Jamais relue.
+      localStorage.removeItem("contrat_rural_state");
+    }catch(e){}
     return;
   }
-  // 2. Fallback localStorage
-  const saved=localStorage.getItem("contrat_rural_state");
+  // 2. Fallback : cache local DE CET UTILISATEUR uniquement
+  const saved=localStorage.getItem(stateStorageKey());
   if(saved){
     try{applyMigrated(migrateState(JSON.parse(saved)));}
     catch(err){console.warn("Erreur chargement local:",err);}
@@ -1263,6 +1289,7 @@ async function selectUserFromPicker(name){
     return;
   }
   state.ui.userName=clean;
+  conflitServeur=false; // nouveau fichier chargé → un conflit précédent n'a plus de sens
   try{localStorage.setItem("contrat_rural_user",clean);}catch(e){}
   if(server.data&&server.data.items&&server.data.parametres){
     applyMigrated(migrateState(server.data));
@@ -1272,8 +1299,8 @@ async function selectUserFromPicker(name){
   document.body.classList.remove("app-locked");
   updateUserSelectorLabel();
   renderAll();
-  // Sauvegarde immédiate pour matérialiser le fichier côté serveur si nouveau
-  saveToServer();
+  // Sauvegarde immédiate (serveur + cache local du nouvel utilisateur)
+  saveState();
 }
 
 async function createNewUser(){
@@ -1291,7 +1318,7 @@ async function createNewUser(){
 }
 
 async function manualSave(){
-  try{localStorage.setItem("contrat_rural_state",JSON.stringify(state));}catch(e){}
+  saveLocal();
   const btn=document.getElementById("save-btn");
   const orig=btn.textContent;
   btn.textContent="💾 Sauvegarde…";btn.style.background="#1565c0";
@@ -1457,6 +1484,8 @@ function renderKPIs(){
   const cor=calcCor();
   const pl=calcPlan();
   const totalFctva=Math.round(state.items.reduce((s,i)=>s+fctvaItem(i),0));
+  // Part du FCTVA versée après la dernière année du plan (ex. dépense 2033 → FCTVA 2034)
+  const fctvaHorsPlan=totalFctva-Math.round(ANNEES.reduce((s,a)=>s+pl[a].fctva,0));
   const n=state.contrats.length;
   let html=`<div class="kpi-contrats-row n${n}">`;
   state.contrats.forEach(c=>{
@@ -1485,7 +1514,7 @@ function renderKPIs(){
     <div class="kpi-card blue"><div class="kpi-label">Total assiette CoR</div><div class="kpi-value">${fmt(Math.round(cor.total.assiette))}</div><div class="kpi-sub">tous contrats</div></div>
     <div class="kpi-card green"><div class="kpi-label">Total subventions</div><div class="kpi-value">${fmt(cor.total.subvention)}</div><div class="kpi-sub">Région 40% + Dépt 30%</div></div>
     <div class="kpi-card orange"><div class="kpi-label">Reste à charge</div><div class="kpi-value">${fmt(Math.round(cor.total.reste))}</div><div class="kpi-sub">total commune</div></div>
-    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">16,404 % de la dépense TTC</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">${fctvaHorsPlan>0?`⚠ dont ${fmt(fctvaHorsPlan)} au-delà de ${ANNEES[ANNEES.length-1]} (hors plan)`:"16,404 % de la dépense TTC"}</div></div>
   </div>`;
   document.getElementById("kpi-bar").innerHTML=html;
 }
@@ -2133,7 +2162,10 @@ function saveContrat(){
   closeModal("modal-contrat");saveState();renderAll();
 }
 function addSecondContrat(){
-  state.contrats.push({id:"cor2",nom:"CoR 2",couleur:"#1565c0",annee_debut:2030,annee_fin:2033,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:"",engagements:{}});
+  // Id unique obligatoire : "cor2" seulement s'il est libre (un id dupliqué corrompt calcCor/getContrat)
+  const id=state.contrats.some(c=>c.id==="cor2")?"c"+uid():"cor2";
+  const nom="CoR "+(state.contrats.length+1);
+  state.contrats.push({id,nom,couleur:"#1565c0",annee_debut:2030,annee_fin:2033,plafond:500000,taux:0.70,enjeux_strategiques:"",date_deliberation_cor:"",numero_deliberation_cor:"",engagements:{}});
   saveState();renderAll();
 }
 function deleteContrat(id){

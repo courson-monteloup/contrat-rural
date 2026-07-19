@@ -10,7 +10,8 @@ $origin = isset($_SERVER['HTTP_HOST'])
   : '';
 header('Access-Control-Allow-Origin: ' . $origin);
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: X-Token, Content-Type');
+header('Access-Control-Allow-Headers: X-Token, Content-Type, X-Base-Rev');
+header('Access-Control-Expose-Headers: X-State-Rev');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
@@ -88,9 +89,10 @@ $user = sanitizeUser($_GET['user'] ?? '');
 $file = stateFile($user);
 
 if ($method === 'GET') {
-  if (!file_exists($file)) { echo 'null'; exit; }
+  if (!file_exists($file)) { header('X-State-Rev: '); echo 'null'; exit; }
   $c = file_get_contents($file);
   if ($c === false) { http_response_code(500); echo json_encode(['error' => 'Read error']); exit; }
+  header('X-State-Rev: ' . md5($c));
   echo $c;
 
 } elseif ($method === 'POST') {
@@ -105,11 +107,23 @@ if ($method === 'GET') {
   if (!isset($d->items) || !is_array($d->items) || !isset($d->parametres)) {
     http_response_code(400); echo json_encode(['error' => 'Missing or invalid items/parametres']); exit;
   }
+  // Verrouillage optimiste : le client renvoie la révision qu'il avait chargée
+  // (X-Base-Rev, '' = pas de fichier). Si le fichier a changé entre-temps →
+  // 409, on n'écrase pas. Clients sans en-tête (anciens) : compat, pas de contrôle.
+  $baseRev = $_SERVER['HTTP_X_BASE_REV'] ?? null;
+  if ($baseRev !== null) {
+    $curRev = file_exists($file) ? md5(file_get_contents($file)) : '';
+    if ($baseRev !== $curRev) {
+      http_response_code(409);
+      echo json_encode(['error' => 'Conflict', 'rev' => $curRev]);
+      exit;
+    }
+  }
   doBackup($file);
   if (!atomicWrite($file, $body)) {
     http_response_code(500); echo json_encode(['error' => 'Write error']); exit;
   }
-  echo json_encode(['ok' => true, 'savedAt' => date('c')]);
+  echo json_encode(['ok' => true, 'savedAt' => date('c'), 'rev' => md5($body)]);
 
 } else {
   http_response_code(405); echo json_encode(['error' => 'Method not allowed']);

@@ -215,3 +215,155 @@ suite("Revue 2026-07 — Divers", () => {
       "La subvention totale du plan doit égaler celle des KPIs (ou l'app doit signaler l'année manquante)");
   });
 });
+
+/* ===================================================================
+ * Revue 2026-07-19 — C1 (ids contrats), M2 (KPI/plan hors horizon),
+ * M3 (localStorage par utilisateur), M4 (conflits de sauvegarde)
+ * =================================================================== */
+
+suite("Revue 2026-07-19 : contrats, cache local, conflits", () => {
+
+  test("[C1] addSecondContrat ne crée jamais deux contrats avec le même id", () => {
+    setState(Fixtures.simpleCor());
+    const app = getApp();
+    const origSave = app.saveToServer, origConfirm = app.confirm;
+    app.saveToServer = async () => true;
+    app.confirm = () => true; // deleteContrat demande confirmation (items rattachés)
+    try {
+      app.addSecondContrat();          // [cor1, cor2]
+      app.deleteContrat('cor1');       // [cor2]
+      app.addSecondContrat();          // bug historique : re-poussait id "cor2"
+      const ids = app.state.contrats.map(c => c.id);
+      assertEq(new Set(ids).size, ids.length,
+        "Les ids de contrats doivent être uniques (" + ids.join(",") + ")");
+    } finally {
+      app.saveToServer = origSave;
+      app.confirm = origConfirm;
+    }
+  });
+
+  test("[M2] KPI FCTVA signale la part hors horizon 2026-2033", () => {
+    setState(Fixtures.fctva2033()); // item 2033 → FCTVA 2034, invisible au plan
+    const app = getApp();
+    app.renderKPIs();
+    const html = app.document.getElementById("kpi-bar").innerHTML;
+    assert(/au-delà de 2033|hors 2026-2033|hors horizon/.test(html),
+      "Le KPI FCTVA doit expliquer la part non comptée dans le plan (FCTVA 2034)");
+  });
+
+  test("[M3] saveState écrit dans une clé localStorage propre à l'utilisateur", () => {
+    const s = Fixtures.simpleCor();
+    s.ui.userName = 'alice';
+    setState(s);
+    const app = getApp();
+    const origSave = app.saveToServer;
+    app.saveToServer = async () => true;
+    try {
+      app.localStorage.removeItem("contrat_rural_state");
+      app.saveState();
+      const perUser = app.localStorage.getItem("contrat_rural_state:alice");
+      assert(perUser !== null, "Le cache local doit être sous la clé contrat_rural_state:alice");
+      assertEq(app.localStorage.getItem("contrat_rural_state"), null,
+        "La clé globale (partagée entre élus) ne doit plus être écrite");
+    } finally {
+      app.saveToServer = origSave;
+      app.localStorage.removeItem("contrat_rural_state:alice");
+    }
+  });
+
+  test("[M3] loadState n'importe jamais le cache global d'un autre élu", async () => {
+    const app = getApp();
+    // Cache global laissé par l'élue alice (ancienne version de l'app)
+    const alice = Fixtures.simpleCor();
+    alice.items = [mkItem({id:'leak01', item:'Donnée alice', cout_ht:12345, contrat_id:'cor1'})];
+    app.localStorage.setItem("contrat_rural_state", JSON.stringify(alice));
+    app.localStorage.setItem("contrat_rural_user", "bob");
+    app.localStorage.removeItem("contrat_rural_state:bob");
+    setState(Fixtures.empty());
+    const orig = app.loadFromServer;
+    app.loadFromServer = async () => ({ok:true, data:null}); // bob n'a pas de fichier serveur
+    try {
+      await app.loadState();
+      assert(!app.state.items.some(i => i.id === 'leak01'),
+        "Les données d'alice ne doivent pas être chargées sous l'identité de bob");
+    } finally {
+      app.loadFromServer = orig;
+      app.localStorage.removeItem("contrat_rural_state");
+      app.localStorage.removeItem("contrat_rural_user");
+      app.state.ui.userName = '';
+    }
+  });
+
+  test("[M3] loadState recharge le cache local du bon utilisateur (serveur sans fichier)", async () => {
+    const app = getApp();
+    const bob = Fixtures.simpleCor();
+    bob.items = [mkItem({id:'bob001', item:'Donnée bob', cout_ht:777, contrat_id:'cor1'})];
+    app.localStorage.setItem("contrat_rural_state:bob", JSON.stringify(bob));
+    app.localStorage.setItem("contrat_rural_user", "bob");
+    setState(Fixtures.empty());
+    const orig = app.loadFromServer;
+    app.loadFromServer = async () => ({ok:true, data:null});
+    try {
+      await app.loadState();
+      assert(app.state.items.some(i => i.id === 'bob001'),
+        "Le cache local de bob doit être rechargé en secours");
+    } finally {
+      app.loadFromServer = orig;
+      app.localStorage.removeItem("contrat_rural_state:bob");
+      app.localStorage.removeItem("contrat_rural_user");
+      app.state.ui.userName = '';
+    }
+  });
+
+  test("[M4] saveToServer envoie la révision de base (X-Base-Rev)", async () => {
+    const app = getApp();
+    setState(Fixtures.simpleCor());
+    app.serverRev = 'rev-abc';
+    app.conflitServeur = false;
+    let capturedHeaders = null;
+    const origFetch = app.fetch;
+    app.fetch = async (url, opts) => {
+      if (opts && opts.method === 'POST') capturedHeaders = opts.headers;
+      return { ok:true, json: async () => ({ok:true, rev:'rev-def'}) };
+    };
+    try {
+      await app.saveToServer();
+      assert(capturedHeaders !== null, "saveToServer doit envoyer un POST");
+      assertEq(capturedHeaders['X-Base-Rev'], 'rev-abc',
+        "La révision chargée doit accompagner la sauvegarde");
+      assertEq(app.serverRev, 'rev-def',
+        "La révision doit être mise à jour après une sauvegarde réussie");
+    } finally {
+      app.fetch = origFetch;
+      app.serverRev = null;
+    }
+  });
+
+  test("[M4] réponse 409 : alerte unique et sauvegardes bloquées", async () => {
+    const app = getApp();
+    setState(Fixtures.simpleCor());
+    app.serverRev = 'rev-perime';
+    app.conflitServeur = false;
+    let alerts = 0, posts = 0;
+    const origFetch = app.fetch, origAlert = app.alert;
+    app.alert = () => { alerts++; };
+    app.fetch = async (url, opts) => {
+      if (opts && opts.method === 'POST') posts++;
+      return { ok:false, status:409, json: async () => ({error:'Conflict', rev:'autre'}) };
+    };
+    try {
+      const r1 = await app.saveToServer();
+      assertEq(r1, false, "Un conflit doit faire échouer la sauvegarde");
+      assertEq(app.conflitServeur, true, "Le conflit doit être mémorisé");
+      const r2 = await app.saveToServer();
+      assertEq(r2, false, "Les sauvegardes suivantes restent bloquées");
+      assertEq(posts, 1, "Aucun POST après le conflit (pas d'écrasement)");
+      assertEq(alerts, 1, "Une seule alerte, pas une par sauvegarde auto");
+    } finally {
+      app.fetch = origFetch;
+      app.alert = origAlert;
+      app.conflitServeur = false;
+      app.serverRev = null;
+    }
+  });
+});
