@@ -1349,7 +1349,8 @@ function subvItem(item){
 function itemTva(item){return item.taux_tva??state.parametres.taux_tva_defaut??0.10;}
 function fctvaItem(item){
   if(!item.fctva||item.cout_ht<=0||item.actif===false)return 0;
-  return item.cout_ht*(state.parametres.taux_fctva??0.16404);
+  // Assiette FCTVA = dépense TTC (taux forfaitaire 16,404 % appliqué au TTC)
+  return item.cout_ht*(1+itemTva(item))*(state.parametres.taux_fctva??0.16404);
 }
 
 /* ---- Emprunts ---- */
@@ -1484,7 +1485,7 @@ function renderKPIs(){
     <div class="kpi-card blue"><div class="kpi-label">Total assiette CoR</div><div class="kpi-value">${fmt(Math.round(cor.total.assiette))}</div><div class="kpi-sub">tous contrats</div></div>
     <div class="kpi-card green"><div class="kpi-label">Total subventions</div><div class="kpi-value">${fmt(cor.total.subvention)}</div><div class="kpi-sub">Région 40% + Dépt 30%</div></div>
     <div class="kpi-card orange"><div class="kpi-label">Reste à charge</div><div class="kpi-value">${fmt(Math.round(cor.total.reste))}</div><div class="kpi-sub">total commune</div></div>
-    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">= TVA payée par item</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">16,404 % de la dépense TTC</div></div>
   </div>`;
   document.getElementById("kpi-bar").innerHTML=html;
 }

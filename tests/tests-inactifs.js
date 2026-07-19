@@ -61,8 +61,8 @@ suite("Items désactivés (actif:false)", () => {
     s.items[0].actif = false; // 30k désactivé
     setState(s);
     const pl = getApp().calcPlan();
-    // FCTVA total = (50k + 20k) × 16.404% = 70k × 0.16404
-    assertNear(pl[2028].fctva, 70000 * 0.16404, 1);
+    // FCTVA total = (50k + 20k) TTC × 16.404% = 70k × 1.20 × 0.16404
+    assertNear(pl[2028].fctva, 70000 * 1.20 * 0.16404, 1);
   });
 
   test("calcPlan : subvention exclue si item désactivé", () => {

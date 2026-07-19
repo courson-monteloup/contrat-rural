@@ -20,8 +20,8 @@ suite("Plan pluriannuel (calcPlan)", () => {
   test("FCTVA versé en N+1 de l'année de dépense", () => {
     setState(Fixtures.simpleCor());
     const pl = getApp().calcPlan();
-    // 3 items × FCTVA (HT × 0.16404) tous en 2027 → FCTVA encaissé en 2028
-    const fctvaTotal = 100000 * 0.16404;
+    // 3 items × FCTVA (TTC × 0.16404) tous en 2027 → FCTVA encaissé en 2028
+    const fctvaTotal = 100000 * 1.20 * 0.16404;
     assertNear(pl[2028].fctva, fctvaTotal, 1, "FCTVA encaissé en N+1");
     assertEq(pl[2027].fctva, 0, "Aucun FCTVA en 2027");
   });
@@ -123,7 +123,7 @@ suite("Plan pluriannuel (calcPlan)", () => {
     assertEq(pl[2033].fctva, 0, "FCTVA 2033 n'apparaît pas en 2033 (encaissé en 2034)");
     // Le total FCTVA correctement calculé via fctvaItem direct (cf. tests-fctva)
     const item = getApp().state.items[0];
-    assertNear(getApp().fctvaItem(item), 16404, 1,
+    assertNear(getApp().fctvaItem(item), 100000 * 1.20 * 0.16404, 1,
       "FCTVA d'un item 2033 reste calculable directement (KPI total)");
   });
 

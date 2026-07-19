@@ -4,12 +4,19 @@
 
 suite("FCTVA et TVA (fctvaItem, itemTva)", () => {
 
-  test("[Régression C3] fctvaItem = HT × 16,404% (pas le taux TVA)", () => {
+  test("[Régression C3] fctvaItem = TTC × 16,404% (taux forfaitaire, pas le taux TVA)", () => {
     setState(Fixtures.simpleCor());
     const item = mkItem({cout_ht:100000, fctva:true});
-    // Bug avant : utilisait itemTva (0.20) → retournait 20000 (FAUX)
-    // Après correction : utilise taux_fctva (0.16404) → retourne 16404
-    assertNear(getApp().fctvaItem(item), 16404, 0.5, "100000 × 0.16404 = 16404");
+    // Bug historique : utilisait itemTva (0.20) → retournait 20000 (FAUX)
+    // Assiette légale = dépense TTC : 100000 × 1.20 × 0.16404 = 19684.80
+    assertNear(getApp().fctvaItem(item), 19684.8, 0.5, "100000 × 1.20 × 0.16404 = 19684.80");
+  });
+
+  test("fctvaItem : assiette TTC avec taux TVA propre à l'item (10%)", () => {
+    setState(Fixtures.simpleCor());
+    const item = mkItem({cout_ht:100000, fctva:true, taux_tva:0.10});
+    // 100000 × 1.10 × 0.16404 = 18044.40
+    assertNear(getApp().fctvaItem(item), 18044.4, 0.5, "100000 × 1.10 × 0.16404 = 18044.40");
   });
 
   test("fctvaItem = 0 si fctva désactivé", () => {
@@ -35,7 +42,8 @@ suite("FCTVA et TVA (fctvaItem, itemTva)", () => {
     s.parametres.taux_fctva = 0.20; // Valeur exotique pour test
     setState(s);
     const item = mkItem({cout_ht:100000, fctva:true});
-    assertNear(getApp().fctvaItem(item), 20000, 0.5, "Avec taux_fctva à 20% → 20000");
+    // 100000 × 1.20 (TTC) × 0.20 = 24000
+    assertNear(getApp().fctvaItem(item), 24000, 0.5, "Avec taux_fctva à 20% → 24000");
   });
 
   test("itemTva retourne le taux propre à l'item s'il est défini", () => {
@@ -60,13 +68,13 @@ suite("FCTVA et TVA (fctvaItem, itemTva)", () => {
     assertEq(getApp().itemTva(item), 0.10, "Fallback ultime sur 10%");
   });
 
-  test("Cohérence : FCTVA d'un item ≠ TVA payée (FCTVA = 16,404%, TVA = 20%)", () => {
+  test("Cohérence : FCTVA d'un item ≠ TVA payée (FCTVA = 16,404% du TTC, TVA = 20% du HT)", () => {
     setState(Fixtures.simpleCor());
     const item = mkItem({cout_ht:100000, fctva:true, taux_tva:0.20});
     const fctva = getApp().fctvaItem(item);
     const tva = item.cout_ht * getApp().itemTva(item);
-    assert(fctva !== tva, "FCTVA (16404) doit être différent de TVA payée (20000)");
-    assertNear(fctva, 16404, 0.5);
+    assert(fctva !== tva, "FCTVA (19684.80) doit être différent de TVA payée (20000)");
+    assertNear(fctva, 19684.8, 0.5);
     assertNear(tva, 20000, 0.5);
   });
 });
