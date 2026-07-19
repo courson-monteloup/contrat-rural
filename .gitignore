@@ -1,0 +1,15 @@
+# User state files (OVH server data)
+data/state_*.json
+data/backups/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Temporary files
+*.tmp
+~*
+*.swp
+*.swo
+*~
