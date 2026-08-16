@@ -164,6 +164,16 @@
     .chart-card h3 { font-size: 0.85rem; font-weight: 700; color: #1a3a5c; margin-bottom: 10px; }
     canvas { max-height: 260px; }
 
+    .compo-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+                     margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #eef1f5;
+                     font-size: 0.78rem; color: #444; }
+    .compo-filters select { padding: 3px 7px; border: 1px solid #dde1e7; border-radius: 6px;
+                            font-size: 0.78rem; background: #fff; }
+    .compo-sources { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .compo-sources .checkbox-filter.disabled { opacity: 0.45; cursor: not-allowed; }
+    .compo-note { margin-top: 10px; font-size: 0.74rem; color: #666; line-height: 1.45; }
+    .compo-note .warn { color: #b45309; font-weight: 600; }
+
     .alert { padding: 10px 14px; border-radius: 6px; font-size: 0.8rem; margin-bottom: 10px; }
     .alert-info { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
 
@@ -525,7 +535,17 @@
   <div id="tab-charts" class="tab-panel">
     <div class="charts-grid">
       <div class="chart-card"><h3>Flux annuels — Dépenses vs Recettes</h3><canvas id="chartFlux"></canvas></div>
-      <div class="chart-card"><h3>Composition du financement total</h3><canvas id="chartCompo"></canvas></div>
+      <div class="chart-card">
+        <h3>Composition du financement total</h3>
+        <div class="compo-filters">
+          <label>Catégorie <select id="compo-cat" onchange="renderCompoChart()"><option value="">Toutes</option></select></label>
+          <label>De <select id="compo-an1" data-years onchange="renderCompoChart()"></select>
+                 à <select id="compo-an2" data-years onchange="renderCompoChart()"></select></label>
+          <div id="compo-sources" class="compo-sources"></div>
+        </div>
+        <canvas id="chartCompo"></canvas>
+        <div id="compo-note" class="compo-note"></div>
+      </div>
       <div class="chart-card full"><h3>Solde de trésorerie cumulé</h3><canvas id="chartSolde"></canvas></div>
     </div>
   </div>
@@ -1373,6 +1393,26 @@ function subvItem(item){
   return item.cout_ht*teff*c.taux;
 }
 
+// Versements de la subvention d'un item : acompte (si %) + solde, avec leur année d'encaissement.
+// Source unique pour calcPlan() ET calcCompo() — les deux vues ne peuvent pas diverger.
+// Renvoie [{annee, montant}] ; seules les années dans ANNEES sont retenues.
+function subvVersements(item){
+  if(!item.contrat_id||item.actif===false)return [];
+  const sv=subvItem(item);if(sv<=0)return [];
+  const out=[];
+  const acompte=sv*(item.acompte_pct||0)/100;
+  const solde=sv-acompte;
+  if(acompte>0&&item.annee_acompte){
+    const aa=parseInt(item.annee_acompte);
+    if(ANNEES.includes(aa))out.push({annee:aa,montant:acompte});
+  }
+  let as=parseInt(item.annee_subvention_cor);
+  // Anciennes données sans annee_subvention_cor : défaut N+1 (plafonné à la dernière année)
+  if(!ANNEES.includes(as)&&ANNEES.includes(item.annee_depense))as=Math.min(item.annee_depense+1,ANNEES[ANNEES.length-1]);
+  if(ANNEES.includes(as))out.push({annee:as,montant:solde});
+  return out;
+}
+
 function itemTva(item){return item.taux_tva??state.parametres.taux_tva_defaut??0.10;}
 function fctvaItem(item){
   if(!item.fctva||item.cout_ht<=0||item.actif===false)return 0;
@@ -1436,18 +1476,10 @@ function calcPlan(){
     if(ANNEES.includes(a)&&item.cout_ht>0){const ttc=item.cout_ht*(1+itemTva(item));pl[a].travaux+=ttc;pl[a].travaux_ht+=item.cout_ht;pl[a].tcat[item.categorie]=(pl[a].tcat[item.categorie]||0)+ttc;}
   }
   for(const item of state.items){
-    if(!item.contrat_id||item.actif===false)continue;
-    const sv=subvItem(item);if(sv<=0)continue;
-    const acompte=sv*(item.acompte_pct||0)/100;
-    const solde=sv-acompte;
-    if(acompte>0&&item.annee_acompte){
-      const aa=parseInt(item.annee_acompte);
-      if(ANNEES.includes(aa)){pl[aa].subv+=acompte;pl[aa].subv_par_contrat[item.contrat_id]=(pl[aa].subv_par_contrat[item.contrat_id]||0)+acompte;}
+    for(const v of subvVersements(item)){
+      pl[v.annee].subv+=v.montant;
+      pl[v.annee].subv_par_contrat[item.contrat_id]=(pl[v.annee].subv_par_contrat[item.contrat_id]||0)+v.montant;
     }
-    let as=parseInt(item.annee_subvention_cor);
-    // Anciennes données sans annee_subvention_cor : défaut N+1 (plafonné à la dernière année)
-    if(!ANNEES.includes(as)&&ANNEES.includes(item.annee_depense))as=Math.min(item.annee_depense+1,ANNEES[ANNEES.length-1]);
-    if(ANNEES.includes(as)){pl[as].subv+=solde;pl[as].subv_par_contrat[item.contrat_id]=(pl[as].subv_par_contrat[item.contrat_id]||0)+solde;}
   }
   for(const item of state.items){
     if(!item.fctva||item.cout_ht<=0||item.actif===false)continue;
@@ -1468,6 +1500,68 @@ function calcPlan(){
     cum+=d.sol;d.cum=cum;
   }
   return pl;
+}
+
+/* ---- Composition du financement (camembert filtrable) ---- */
+// parCategorie:false → source non ventilable par catégorie (aucun rattachement à un item)
+const COMPO_SOURCES_FIXES=[
+  {key:"fctva",    label:"FCTVA (N+1)",                color:"#0288d1", parCategorie:true},
+  {key:"emprunts", label:"Emprunts",                   color:"#e65100", parCategorie:false},
+  {key:"autofin",  label:"Autofinancement",            color:"#7b1fa2", parCategorie:false},
+  {key:"fonds",    label:"Fonds propres / trésorerie", color:"#546e7a", parCategorie:true}
+];
+
+// opts = {anneeDebut, anneeFin, categorie, sources:{'subv:cor1':true, fctva:true, ...}}
+// Une source absente de `sources` est considérée cochée.
+// Toutes les bornes d'années suivent calcPlan() : rien hors ANNEES n'est compté.
+function calcCompo(opts){
+  const o=opts||{};
+  const src=o.sources||{};
+  const coche=k=>src[k]!==false;
+  let a1=Number.isInteger(o.anneeDebut)?o.anneeDebut:ANNEES[0];
+  let a2=Number.isInteger(o.anneeFin)?o.anneeFin:ANNEES[ANNEES.length-1];
+  if(a1>a2){const t=a1;a1=a2;a2=t;}
+  const dansPeriode=a=>ANNEES.includes(a)&&a>=a1&&a<=a2;
+  const cat=o.categorie||"";
+  const items=state.items.filter(i=>i.actif!==false&&(!cat||i.categorie===cat));
+
+  // Dépenses TTC du périmètre (même formule que calcPlan)
+  let depensesTTC=0;
+  for(const i of items)if(dansPeriode(i.annee_depense)&&i.cout_ht>0)depensesTTC+=i.cout_ht*(1+itemTva(i));
+
+  const parts=[];
+  // Une part de subvention par contrat, versements bornés à la période
+  for(const c of state.contrats){
+    let v=0;
+    for(const i of items){
+      if(i.contrat_id!==c.id)continue;
+      for(const w of subvVersements(i))if(dansPeriode(w.annee))v+=w.montant;
+    }
+    parts.push({key:"subv:"+c.id,label:"Subv. "+c.nom,color:c.couleur,value:v,parCategorie:true});
+  }
+  // FCTVA versé en N+1 — hors fenêtre = non compté (idem calcPlan)
+  let fctva=0;
+  for(const i of items)if(dansPeriode(i.annee_depense+1))fctva+=fctvaItem(i);
+  // Emprunts souscrits dans la période — hors fenêtre = non compté (idem calcPlan)
+  let emprunts=0;
+  for(const e of state.emprunts)if(dansPeriode(e.annee_souscription))emprunts+=e.montant;
+  // Virement de fonctionnement de la période
+  let autofin=0;
+  for(const a of ANNEES)if(dansPeriode(a))autofin+=(state.virement_fonctionnement[a]||0);
+
+  const brut={fctva,emprunts,autofin};
+  for(const s of COMPO_SOURCES_FIXES){
+    if(s.key==="fonds")continue;
+    parts.push({key:s.key,label:s.label,color:s.color,value:brut[s.key],parCategorie:s.parCategorie});
+  }
+
+  // Fonds propres = résiduel sur les SEULES sources cochées : décocher une source
+  // la bascule mécaniquement dans le reste à charge.
+  const recettes=parts.reduce((s,p)=>s+(coche(p.key)?p.value:0),0);
+  const sf=COMPO_SOURCES_FIXES.find(s=>s.key==="fonds");
+  parts.push({key:"fonds",label:sf.label,color:sf.color,value:Math.max(0,depensesTTC-recettes),parCategorie:true});
+
+  return {parts,depensesTTC,recettes,excedent:Math.max(0,recettes-depensesTTC),anneeDebut:a1,anneeFin:a2,categorie:cat};
 }
 
 /* ---- fillYearSelects ---- */
@@ -1781,29 +1875,7 @@ function renderChartsTab(){
     ]},options:{responsive:true,plugins:{legend:{position:"bottom"}},scales:{y:{ticks:{callback:v=>(v/1000).toFixed(0)+"k€"}}}}
   });
 
-  const subvParContrat=state.contrats.map(c=>({
-    label:`Subv. ${c.nom}`,
-    value:Math.round(state.items.filter(i=>i.contrat_id===c.id&&i.actif!==false).reduce((s,i)=>s+subvItem(i),0)),
-    color:c.couleur
-  }));
-  const tfc=Math.round(state.items.reduce((s,i)=>s+fctvaItem(i),0));
-  const tem=state.emprunts.reduce((s,e)=>s+e.montant,0);
-  const tvir=Math.round(ANNEES.reduce((s,a)=>s+(state.virement_fonctionnement[a]||0),0));
-
-  if(charts.compo)charts.compo.destroy();
-  const cvCompo=document.getElementById("chartCompo");if(!cvCompo)return;
-  charts.compo=new Chart(cvCompo.getContext("2d"),{
-    type:"doughnut",
-    data:{
-      labels:[...subvParContrat.map(x=>x.label),"FCTVA (N+1)","Emprunts","Autofinancement"],
-      datasets:[{
-        data:[...subvParContrat.map(x=>x.value),tfc,tem,tvir],
-        backgroundColor:[...subvParContrat.map(x=>x.color),"#0288d1","#e65100","#7b1fa2"],
-        borderWidth:2,borderColor:"#fff"
-      }]
-    },
-    options:{responsive:true,plugins:{legend:{position:"right"},tooltip:{callbacks:{label:c=>c.label+": "+c.raw.toLocaleString("fr-FR")+" €"}}}}
-  });
+  renderCompoChart();
 
   if(charts.solde)charts.solde.destroy();
   const cvSolde=document.getElementById("chartSolde");if(!cvSolde)return;
@@ -1824,6 +1896,88 @@ function renderChartsTab(){
     },
     options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>(v/1000).toFixed(0)+"k€"},grid:{color:c=>c.tick.value===0?"#dc2626":"#e5e7eb",lineWidth:c=>c.tick.value===0?2:1}}}}
   });
+}
+
+/* ---- Camembert "Composition du financement" : filtres + rendu ---- */
+// Préférences utilisateur des cases à cocher. Vit dans le DOM/mémoire uniquement :
+// jamais dans state → aucune écriture serveur, aucun risque de conflit de révision.
+var compoPrefs={};
+function toggleCompoSource(key,checked){compoPrefs[key]=checked;renderCompoChart();}
+
+function renderCompoChart(){
+  const catSel=document.getElementById("compo-cat");
+  if(!catSel)return;
+
+  // Catégories (même motif que le filtre de l'onglet Items)
+  const prevCat=catSel.value;
+  catSel.innerHTML='<option value="">Toutes</option>'+
+    state.categories.map(c=>`<option value="${esc(c)}"${c===prevCat?" selected":""}>${esc(c)}</option>`).join("");
+  const cat=catSel.value;
+
+  // Années : options fournies par fillYearSelects() (data-years), bornes par défaut au 1er rendu
+  const an1=document.getElementById("compo-an1"),an2=document.getElementById("compo-an2");
+  if(!an1.options.length||!an2.options.length)fillYearSelects();
+  if(!an1.dataset.init){an1.value=String(ANNEES[0]);an1.dataset.init="1";}
+  if(!an2.dataset.init){an2.value=String(ANNEES[ANNEES.length-1]);an2.dataset.init="1";}
+  const a1=parseInt(an1.value)||ANNEES[0];
+  const a2=parseInt(an2.value)||ANNEES[ANNEES.length-1];
+
+  // Cases à cocher : reconstruites à chaque rendu (la liste des contrats peut changer).
+  // L'état affiché dérive de compoPrefs, jamais du DOM → décocher d'office une source
+  // non ventilable ne détruit pas la préférence de l'utilisateur.
+  const defs=[
+    ...state.contrats.map(c=>({key:"subv:"+c.id,label:"Subv. "+c.nom,parCategorie:true})),
+    ...COMPO_SOURCES_FIXES.map(s=>({key:s.key,label:s.label,parCategorie:s.parCategorie}))
+  ];
+  const sources={};
+  let nonAttribuables=0;
+  const box=document.getElementById("compo-sources");
+  box.innerHTML=defs.map(d=>{
+    const bloque=!!cat&&!d.parCategorie;
+    if(bloque)nonAttribuables++;
+    const checked=!bloque&&compoPrefs[d.key]!==false;
+    sources[d.key]=checked;
+    return `<label class="checkbox-filter${bloque?" disabled":""}" title="${bloque?"Non rattachable à une catégorie":""}">
+      <input type="checkbox" ${checked?"checked":""} ${bloque?"disabled":""}
+             onchange="toggleCompoSource('${esc(d.key)}',this.checked)" /> ${esc(d.label)}</label>`;
+  }).join("");
+
+  const res=calcCompo({anneeDebut:a1,anneeFin:a2,categorie:cat,sources});
+  const shown=res.parts.filter(p=>sources[p.key]&&Math.round(p.value)>0);
+  const total=shown.reduce((s,p)=>s+p.value,0);
+
+  if(charts.compo)charts.compo.destroy();
+  const cv=document.getElementById("chartCompo");if(!cv)return;
+  charts.compo=new Chart(cv.getContext("2d"),{
+    type:"doughnut",
+    data:{
+      labels:shown.map(p=>p.label),
+      datasets:[{
+        data:shown.map(p=>Math.round(p.value)),
+        backgroundColor:shown.map(p=>p.color),
+        borderWidth:2,borderColor:"#fff"
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{position:"right"},tooltip:{callbacks:{label:c=>{
+      const pct=total>0?(c.raw/total*100):0;
+      return c.label+": "+c.raw.toLocaleString("fr-FR")+" € ("+pct.toFixed(1).replace(".",",")+" %)";
+    }}}}}
+  });
+
+  // Le camembert n'égale les dépenses que si les fonds propres sont affichés ET qu'il
+  // n'y a pas de sur-financement : on affiche toujours les deux montants s'ils diffèrent.
+  const totalR=Math.round(total),depR=Math.round(res.depensesTTC);
+  const notes=[];
+  if(!shown.length)notes.push("Aucun financement à afficher sur le périmètre retenu.");
+  else{
+    let l=`Travaux ${a1}–${a2}${cat?` · ${esc(cat)}`:""} : ${fmt(depR)} TTC`;
+    if(totalR!==depR)l+=` · camembert : ${fmt(totalR)}`;
+    notes.push(l);
+  }
+  if(nonAttribuables)notes.push("Emprunts et autofinancement ne sont rattachables à aucune catégorie — exclus.");
+  if(!sources.fonds)notes.push("Fonds propres masqués — vue recettes seules.");
+  if(res.excedent>0)notes.push(`<span class="warn">⚠ Sur-financement de ${fmt(Math.round(res.excedent))} sur la période retenue.</span>`);
+  document.getElementById("compo-note").innerHTML=notes.join("<br>");
 }
 
 /* ---- Modals ---- */

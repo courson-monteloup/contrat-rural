@@ -78,6 +78,7 @@
 <script src="tests/tests-fctva.js"></script>
 <script src="tests/tests-cor.js"></script>
 <script src="tests/tests-plan.js"></script>
+<script src="tests/tests-compo.js"></script>
 <script src="tests/tests-emprunts.js"></script>
 <script src="tests/tests-completude.js"></script>
 <script src="tests/tests-inactifs.js"></script>
@@ -116,7 +117,7 @@ iframe.onload = () => {
        <details style="margin-top:12px;color:#999;font-size:0.8rem"><summary>Détail technique</summary><pre style="text-align:left;font-size:0.75rem;color:#666;margin-top:6px">${(e.message||e).toString()}</pre></details>`;
     return;
   }
-  const required = ['calcCor','calcPlan','fctvaItem','subvItem','itemTva',
+  const required = ['calcCor','calcPlan','calcCompo','subvVersements','fctvaItem','subvItem','itemTva',
                     'annuiteAn','annuiteConst','echeancier',
                     'calcItemCompletude','calcChecklist','state'];
   const missing = required.filter(name => typeof w[name] === 'undefined');
