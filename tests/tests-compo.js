@@ -1,198 +1,214 @@
 /* ===================================================================
- * Tests calcCompo — camembert "Composition du financement total"
- * Filtres période / catégorie / sources + tranche Fonds propres.
- * Verrouille aussi l'alignement sur calcPlan (FCTVA N+1 et emprunts
- * hors fenêtre 2026-2033 ne doivent JAMAIS être comptés).
+ * Tests calcCompo — camembert "Financement des travaux : qui paie quoi"
+ *
+ * Invariant central :  Σ subventions + FCTVA + reste à charge = coût TTC
+ * Le périmètre filtre les ITEMS (contrat, catégorie, année de dépense).
+ * Emprunts et virement de fonctionnement n'y figurent volontairement pas.
  * =================================================================== */
 
-suite("Composition du financement (calcCompo)", () => {
+suite("Financement des travaux (calcCompo)", () => {
 
-  // Helper : valeur d'une part par sa clé
   function part(res, key){
     const p = res.parts.find(x => x.key === key);
     return p ? p.value : undefined;
   }
-  function somme(res, sources){
-    return res.parts
-      .filter(p => !sources || sources[p.key] !== false)
-      .reduce((s,p) => s + p.value, 0);
+  function somme(res){
+    return res.parts.reduce((s,p) => s + p.value, 0);
   }
 
-  test("Sans filtre : la somme des parts égale les dépenses TTC", () => {
+  test("Invariant : subventions + FCTVA + reste à charge = coût TTC", () => {
+    setState(Fixtures.simpleCor());   // 100k HT, TVA 20%, CoR 70%
+    const res = getApp().calcCompo({});
+    assertNear(res.coutHT,  100000, 0.5, "3 items à 100k HT");
+    assertNear(res.coutTTC, 120000, 0.5, "TVA 20%");
+    assertNear(somme(res), res.coutTTC, 0.5, "le camembert totalise toujours le coût TTC");
+  });
+
+  test("Les trois parts ont les bonnes valeurs", () => {
     setState(Fixtures.simpleCor());
     const res = getApp().calcCompo({});
-    // 100 000 HT × 1,20 = 120 000 TTC
-    assertNear(res.depensesTTC, 120000, 0.5, "3 items à 100k HT, TVA 20%");
-    assertNear(somme(res), res.depensesTTC, 0.5,
-      "subventions + FCTVA + emprunts + autofin + fonds propres = coût TTC");
+    assertNear(part(res,'subv:cor1'), 70000, 0.5, "70% de 100k HT");
+    assertNear(part(res,'fctva'), 19684.8, 0.5, "16,404% de 120k TTC");
+    assertNear(part(res,'reste'), 120000 - 70000 - 19684.8, 0.5, "TTC − subvention − FCTVA");
   });
 
-  test("Fonds propres = reste à charge après toutes les recettes", () => {
-    setState(Fixtures.simpleCor());
+  test("Emprunts et virement de fonctionnement n'entrent PAS dans le camembert", () => {
+    const st = Fixtures.simpleCor();
+    st.emprunts = [mkEmprunt({id:'e1', montant:400000, annee_souscription:2027})];
+    st.virement_fonctionnement[2027] = 250000;
+    setState(st);
     const res = getApp().calcCompo({});
-    // Subv = 100000 × 0,70 = 70000 (versée 2028) ; FCTVA = 120000 × 0,16404 = 19684,80 (versé 2028)
-    assertNear(part(res,'subv:cor1'), 70000, 0.5, "70% de 100k");
-    assertNear(part(res,'fctva'), 19684.8, 0.5, "16,404% du TTC");
-    assertNear(part(res,'fonds'), 120000 - 70000 - 19684.8, 0.5, "reste à charge");
+    assert(!res.parts.some(p => p.key === 'emprunts'), "aucune part Emprunts");
+    assert(!res.parts.some(p => p.key === 'autofin'),  "aucune part Autofinancement");
+    // Un emprunt étale la charge, il ne la réduit pas : le reste à charge est inchangé
+    assertNear(part(res,'reste'), 120000 - 70000 - 19684.8, 0.5,
+      "650k€ d'emprunt et de virement ne changent rien à ce que la commune paie");
   });
 
-  test("Période restreinte : une subvention encaissée hors période sort du camembert", () => {
-    setState(Fixtures.simpleCor());   // dépense 2027, subvention 2028
-    const res = getApp().calcCompo({anneeDebut:2026, anneeFin:2027});
-    assertNear(part(res,'subv:cor1'), 0, 0.5, "subvention 2028 hors période 2026-2027");
-    assertNear(part(res,'fctva'), 0, 0.5, "FCTVA versé en 2028, hors période");
-    assertNear(res.depensesTTC, 120000, 0.5, "la dépense 2027 reste dans la période");
-    assertNear(part(res,'fonds'), 120000, 0.5, "tout reste à charge sur la période");
+  // ---- Périmètre : les cases contrat filtrent les ITEMS ----
+
+  test("Décocher un contrat retire ses items du coût total", () => {
+    setState(Fixtures.multiContrat());   // CoR1 300k HT, CoR2 80k HT, hors contrat 60k HT
+    const tout = getApp().calcCompo({});
+    assertNear(tout.coutHT, 440000, 0.5, "tous les items");
+
+    const cor1Seul = getApp().calcCompo({perimetre:{cor2:false, hors:false}});
+    assertNear(cor1Seul.coutHT,  300000, 0.5, "seuls les items CoR1");
+    assertNear(cor1Seul.coutTTC, 360000, 0.5, "300k HT × 1,20");
+    assertNear(part(cor1Seul,'subv:cor1'), 300000*0.70, 0.5, "subvention CoR1");
+    assertEq(part(cor1Seul,'subv:cor2'), 0, "aucun item CoR2 dans le périmètre");
+    assertNear(somme(cor1Seul), cor1Seul.coutTTC, 0.5, "invariant préservé");
   });
 
-  test("Période restreinte : la dépense hors période sort aussi du total", () => {
+  test("[Régression] Le reste à charge ne contient plus les items des autres contrats", () => {
+    setState(Fixtures.multiContrat());
+    const cor1Seul = getApp().calcCompo({perimetre:{cor2:false, hors:false}});
+    // Bug de la 1re version : les cases masquaient la tranche sans retirer les items,
+    // les 140k HT de CoR2 + hors contrat atterrissaient dans le reste à charge.
+    const resteMax = 360000;   // ne peut pas dépasser le TTC du seul périmètre CoR1
+    assert(part(cor1Seul,'reste') < resteMax,
+      "le reste à charge ne peut pas dépasser le coût du périmètre retenu");
+    assertNear(part(cor1Seul,'reste'), 360000 - 210000 - 360000*0.16404, 0.5,
+      "reste à charge du seul CoR1");
+  });
+
+  test("Périmètre « Hors contrat » : items sans subvention, tout à la charge de la commune", () => {
+    setState(Fixtures.multiContrat());
+    const res = getApp().calcCompo({perimetre:{cor1:false, cor2:false}});
+    assertNear(res.coutHT, 60000, 0.5, "le seul item hors contrat");
+    assertNear(res.subventions, 0, 0.5, "aucune subvention possible hors contrat");
+    assertNear(part(res,'reste'), 72000 - 72000*0.16404, 0.5, "TTC − FCTVA");
+  });
+
+  test("Périmètre entièrement décoché : camembert vide, pas de division par zéro", () => {
+    setState(Fixtures.multiContrat());
+    const res = getApp().calcCompo({perimetre:{cor1:false, cor2:false, hors:false}});
+    assertEq(res.nbItems, 0, "aucun item");
+    assertEq(res.coutTTC, 0, "coût nul");
+    assertNear(somme(res), 0, 0.5, "toutes les parts à zéro");
+  });
+
+  // ---- Case FCTVA ----
+
+  test("FCTVA non déduit : le montant retombe dans le reste à charge", () => {
     setState(Fixtures.simpleCor());
-    const res = getApp().calcCompo({anneeDebut:2029, anneeFin:2033});
-    assertNear(res.depensesTTC, 0, 0.5, "dépense 2027 hors 2029-2033");
-    assertNear(somme(res), 0, 0.5, "rien à afficher");
+    const avec = getApp().calcCompo({});
+    const sans = getApp().calcCompo({fctva:false});
+    assert(!sans.parts.some(p => p.key === 'fctva'), "pas de tranche FCTVA");
+    assertNear(part(sans,'reste'), 120000 - 70000, 0.5, "effort de trésorerie avant remboursement");
+    assertNear(part(sans,'reste') - part(avec,'reste'), 19684.8, 0.5, "l'écart vaut le FCTVA");
+    assertNear(sans.fctva, 19684.8, 0.5, "le montant reste calculé, pour la note sous le graphique");
+    assertNear(somme(sans), sans.coutTTC, 0.5, "invariant préservé dans les deux lectures");
   });
 
-  test("Bornes inversées : la période est normalisée, pas vidée", () => {
+  // ---- Période : porte sur l'année de DÉPENSE ----
+
+  test("La période filtre les items par année de dépense", () => {
+    setState(Fixtures.multiContrat());   // dépenses 2027, 2028, 2030, 2029
+    const res = getApp().calcCompo({anneeDebut:2027, anneeFin:2028});
+    assertNear(res.coutHT, 300000, 0.5, "items 2027 (100k) et 2028 (200k)");
+    assertEq(res.nbItems, 2, "deux items dans la fenêtre");
+  });
+
+  test("Subvention et FCTVA d'un item retenu comptent en entier, même encaissés hors période", () => {
+    setState(Fixtures.simpleCor());   // dépense 2027, subvention encaissée 2028
+    const res = getApp().calcCompo({anneeDebut:2027, anneeFin:2027});
+    assertNear(part(res,'subv:cor1'), 70000, 0.5,
+      "la subvention suit l'item, pas son année d'encaissement");
+    assertNear(part(res,'fctva'), 19684.8, 0.5, "idem pour le FCTVA versé en 2028");
+    assertNear(somme(res), res.coutTTC, 0.5, "invariant préservé");
+  });
+
+  test("Item 2033 : son FCTVA 2034 reste compté (lecture coût du projet, pas plan de trésorerie)", () => {
+    setState(Fixtures.fctva2033());
+    const res = getApp().calcCompo({});
+    assertNear(res.fctva, 120000*0.16404, 0.5,
+      "le remboursement arrive après 2033 mais il arrive — il réduit bien le coût final");
+    // Contraste assumé avec calcPlan, qui s'arrête à la fenêtre 2026-2033
+    const pl = getApp().calcPlan();
+    assertNear(ANNEES_TEST.reduce((s,a) => s + pl[a].fctva, 0), 0, 0.5,
+      "le plan de financement, lui, ne le voit pas : horizon 2033");
+  });
+
+  test("Bornes inversées : la période est normalisée", () => {
     setState(Fixtures.simpleCor());
     const res = getApp().calcCompo({anneeDebut:2033, anneeFin:2026});
     assertEq(res.anneeDebut, 2026, "bornes remises dans l'ordre");
     assertEq(res.anneeFin, 2033, "bornes remises dans l'ordre");
-    assertNear(res.depensesTTC, 120000, 0.5, "périmètre complet malgré l'inversion");
+    assertNear(res.coutTTC, 120000, 0.5, "périmètre complet");
   });
 
-  test("[Régression] FCTVA d'une dépense 2033 (versé 2034) exclu — aligné sur calcPlan", () => {
-    setState(Fixtures.fctva2033());
-    const res = getApp().calcCompo({});
-    // L'ancien camembert sommait tous les fctvaItem sans borne → comptait ce versement 2034
-    assertNear(part(res,'fctva'), 0, 0.5, "versement 2034 hors fenêtre ANNEES");
-    // Contrôle croisé : calcPlan ne le compte pas non plus
-    const pl = getApp().calcPlan();
-    const totalFctvaPlan = ANNEES_TEST.reduce((s,a) => s + pl[a].fctva, 0);
-    assertNear(totalFctvaPlan, 0, 0.5, "calcPlan ne compte pas non plus le FCTVA 2034");
-  });
+  // ---- Catégorie ----
 
-  test("[Régression] Emprunt souscrit hors fenêtre exclu — aligné sur calcPlan", () => {
-    const st = Fixtures.simpleCor();
-    st.emprunts = [
-      mkEmprunt({id:'e1', montant:120000, annee_souscription:2028}),
-      mkEmprunt({id:'e2', montant:999000, annee_souscription:2035})  // hors ANNEES
-    ];
-    setState(st);
-    const res = getApp().calcCompo({});
-    assertNear(part(res,'emprunts'), 120000, 0.5, "seul l'emprunt 2028 est compté");
-  });
-
-  test("Emprunt hors de la période retenue exclu", () => {
-    const st = Fixtures.simpleCor();
-    st.emprunts = [mkEmprunt({id:'e1', montant:120000, annee_souscription:2030})];
-    setState(st);
-    assertNear(part(getApp().calcCompo({anneeDebut:2026, anneeFin:2029}), 'emprunts'), 0, 0.5,
-      "souscrit en 2030, hors 2026-2029");
-    assertNear(part(getApp().calcCompo({anneeDebut:2030, anneeFin:2033}), 'emprunts'), 120000, 0.5,
-      "compté sur 2030-2033");
-  });
-
-  test("Autofinancement = virements de la seule période", () => {
-    const st = Fixtures.simpleCor();
-    st.virement_fonctionnement[2026] = 10000;
-    st.virement_fonctionnement[2031] = 25000;
-    setState(st);
-    assertNear(part(getApp().calcCompo({}), 'autofin'), 35000, 0.5, "les deux virements");
-    assertNear(part(getApp().calcCompo({anneeDebut:2026, anneeFin:2029}), 'autofin'), 10000, 0.5,
-      "seul le virement 2026");
-  });
-
-  test("Filtre catégorie : dépenses, subventions et FCTVA limités à la catégorie", () => {
+  test("Filtre catégorie : coût, subvention et FCTVA limités à la catégorie", () => {
     const st = Fixtures.simpleCor();
     st.categories = ["Routes","École bâtiment"];
     st.items = [
-      mkItem({id:'i1', categorie:'Routes',          cout_ht:100000, contrat_id:'cor1',
+      mkItem({id:'i1', categorie:'Routes',         cout_ht:100000, contrat_id:'cor1',
               annee_depense:2027, annee_subvention_cor:'2028'}),
-      mkItem({id:'i2', categorie:'École bâtiment',  cout_ht:50000,  contrat_id:'cor1',
+      mkItem({id:'i2', categorie:'École bâtiment', cout_ht:50000,  contrat_id:'cor1',
               annee_depense:2027, annee_subvention_cor:'2028'})
     ];
     setState(st);
     const res = getApp().calcCompo({categorie:'Routes'});
-    assertNear(res.depensesTTC, 120000, 0.5, "seul l'item Routes (100k HT × 1,20)");
-    assertNear(part(res,'subv:cor1'), 70000, 0.5, "70% de 100k — la subvention de l'école est exclue");
-    assertNear(part(res,'fctva'), 120000*0.16404, 0.5, "FCTVA de l'item Routes seulement");
+    assertNear(res.coutHT, 100000, 0.5, "seul l'item Routes");
+    assertNear(part(res,'subv:cor1'), 70000, 0.5, "la subvention de l'école est exclue");
+    assertNear(somme(res), res.coutTTC, 0.5, "invariant préservé");
   });
 
-  test("Filtre catégorie : l'assiette du contrat reste globale (l'écrêtage ne change pas)", () => {
+  test("Filtre catégorie : le prorata de plafond reste calculé sur l'assiette du contrat", () => {
     const st = Fixtures.plafondDepasse();   // 620k HT pour un plafond 500k
     st.categories = ["Routes","Mairie divers"];
-    st.items[0].categorie = 'Mairie divers';
+    st.items[0].categorie = 'Mairie divers';   // 200k HT
     setState(st);
     const res = getApp().calcCompo({categorie:'Mairie divers'});
-    // subvItem proratise sur l'assiette du contrat entier : 200000 × (500/620) × 0,70
     assertNear(part(res,'subv:cor1'), 200000*(500000/620000)*0.70, 1,
-      "le prorata de plafond reste calculé sur l'assiette du contrat, pas sur la catégorie");
+      "l'écrêtage est une règle du contrat, pas de la catégorie");
   });
 
-  test("Décocher une source la bascule dans les fonds propres", () => {
-    const st = Fixtures.simpleCor();
-    st.emprunts = [mkEmprunt({id:'e1', montant:30000, annee_souscription:2027})];
-    setState(st);
-    const avec  = getApp().calcCompo({});
-    const sans  = getApp().calcCompo({sources:{emprunts:false}});
-    assertNear(part(avec,'emprunts'), 30000, 0.5, "emprunt compté quand coché");
-    assertNear(part(sans,'fonds') - part(avec,'fonds'), 30000, 0.5,
-      "décoché : le montant passe intégralement au reste à charge");
-    assertNear(part(sans,'emprunts'), 30000, 0.5,
-      "la valeur brute reste calculée (c'est le rendu qui masque la part)");
-  });
+  // ---- Cas limites ----
 
-  test("Toutes sources décochées : fonds propres = totalité des dépenses", () => {
-    setState(Fixtures.simpleCor());
-    const res = getApp().calcCompo({sources:{'subv:cor1':false, fctva:false, emprunts:false, autofin:false}});
-    assertNear(part(res,'fonds'), 120000, 0.5, "100% sur fonds propres");
-    assertNear(res.recettes, 0, 0.5, "aucune recette retenue");
-  });
-
-  test("Sur-financement : fonds propres = 0 et excedent > 0, jamais de part négative", () => {
-    const st = Fixtures.simpleCor();
-    st.emprunts = [mkEmprunt({id:'e1', montant:500000, annee_souscription:2027})];
-    setState(st);
-    const res = getApp().calcCompo({});
-    assertEq(part(res,'fonds'), 0, "pas de part négative dans un doughnut");
-    assert(res.excedent > 0, "l'excédent est signalé");
-    assertNear(res.excedent, res.recettes - res.depensesTTC, 0.5, "excedent = recettes − dépenses");
-    assert(res.parts.every(p => p.value >= 0), "aucune part négative");
-  });
-
-  test("Items inactifs exclus de toutes les parts", () => {
+  test("Items inactifs exclus du coût comme des subventions", () => {
     const st = Fixtures.simpleCor();
     st.items[0].actif = false;   // 30k HT désactivé
     setState(st);
     const res = getApp().calcCompo({});
-    assertNear(res.depensesTTC, 70000*1.20, 0.5, "seuls les 70k HT actifs");
-    // Assiette du contrat = 70k → subvention 49k
+    assertNear(res.coutHT, 70000, 0.5, "seuls les items actifs");
     assertNear(part(res,'subv:cor1'), 49000, 0.5, "70% de 70k");
-    assertNear(part(res,'fctva'), 70000*1.20*0.16404, 0.5, "FCTVA des seuls items actifs");
+    assertNear(somme(res), res.coutTTC, 0.5, "invariant préservé");
   });
 
-  test("Multi-contrats : une part de subvention par contrat", () => {
+  test("Sur-financement : reste à charge = 0, excedent renseigné, aucune part négative", () => {
+    const st = Fixtures.simpleCor();
+    st.contrats[0].taux = 1.20;   // taux aberrant → subvention > coût TTC
+    setState(st);
+    const res = getApp().calcCompo({});
+    assertEq(part(res,'reste'), 0, "jamais de part négative dans un doughnut");
+    assert(res.excedent > 0, "l'anomalie est signalée");
+    assert(res.parts.every(p => p.value >= 0), "aucune part négative");
+  });
+
+  test("Multi-contrats : une part par contrat, invariant préservé", () => {
     setState(Fixtures.multiContrat());
     const res = getApp().calcCompo({});
     assertNear(part(res,'subv:cor1'), 300000*0.70, 0.5, "CoR1 : 300k HT × 70%");
     assertNear(part(res,'subv:cor2'), 80000*0.50,  0.5, "CoR2 : 80k HT × 50%");
-    assertNear(somme(res), res.depensesTTC, 0.5, "l'ensemble totalise toujours les dépenses");
+    assertNear(somme(res), res.coutTTC, 0.5, "invariant préservé");
   });
 
-  test("Acompte et solde sur deux exercices : chacun dans sa période", () => {
-    setState(Fixtures.acompte());   // 100k HT, acompte 30% en 2027, solde en 2029
-    const subvTotale = 100000*0.70;
-    assertNear(part(getApp().calcCompo({anneeDebut:2027, anneeFin:2027}), 'subv:cor1'),
-      subvTotale*0.30, 0.5, "seul l'acompte 2027");
-    assertNear(part(getApp().calcCompo({anneeDebut:2029, anneeFin:2029}), 'subv:cor1'),
-      subvTotale*0.70, 0.5, "seul le solde 2029");
-    assertNear(part(getApp().calcCompo({}), 'subv:cor1'),
-      subvTotale, 0.5, "acompte + solde sur la période complète");
+  test("TVA propre à l'item respectée dans le coût TTC", () => {
+    const st = Fixtures.simpleCor();
+    st.items = [mkItem({id:'i1', cout_ht:100000, taux_tva:0.10, contrat_id:'cor1',
+                        annee_depense:2027, annee_subvention_cor:'2028'})];
+    setState(st);
+    const res = getApp().calcCompo({});
+    assertNear(res.coutTTC, 110000, 0.5, "TVA 10% de l'item, pas les 20% par défaut");
+    assertNear(part(res,'fctva'), 110000*0.16404, 0.5, "FCTVA sur le TTC réel");
   });
 
 });
 
-suite("subvVersements — source unique calcPlan / calcCompo", () => {
+suite("subvVersements — source unique du plan de financement", () => {
 
   test("Acompte + solde renvoyés avec leur année d'encaissement", () => {
     setState(Fixtures.acompte());
