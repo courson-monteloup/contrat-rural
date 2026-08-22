@@ -58,22 +58,24 @@ catégories, emprunts...) — chantier disproportionné, schéma JS encore insta
 
 ```sql
 CREATE TABLE IF NOT EXISTS pc_state (
-  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user        VARCHAR(30) NOT NULL,           -- '' = état partagé (équivalent state.json)
-  json_data   LONGTEXT NOT NULL,
-  rev         CHAR(32) NOT NULL,              -- md5(json_data), recalculé à chaque écriture
-  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_pc_state_user (user)
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nom_utilisateur VARCHAR(30) NOT NULL,       -- '' = état partagé (équivalent state.json)
+  json_data       LONGTEXT NOT NULL,
+  rev             CHAR(32) NOT NULL,          -- md5(json_data), recalculé à chaque écriture
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_pc_state_user (nom_utilisateur)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS pc_state_backups (
-  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user       VARCHAR(30) NOT NULL,
-  json_data  LONGTEXT NOT NULL,
-  saved_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_pc_state_backups_user_saved (user, saved_at)
+  id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nom_utilisateur VARCHAR(30) NOT NULL,
+  json_data       LONGTEXT NOT NULL,
+  saved_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pc_state_backups_user_saved (nom_utilisateur, saved_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
+
+(Colonne nommée `nom_utilisateur`, pas `user` — `USER` figure dans la liste des mots-clés MySQL, ambigu selon le contexte de requête ; `nom_utilisateur` l'évite complètement et reste cohérent avec le style français des autres colonnes du schéma.)
 
 Rotation des sauvegardes : après chaque `INSERT` dans `pc_state_backups` pour un
 `user` donné, supprimer les lignes excédentaires au-delà des 10 plus récentes
@@ -84,7 +86,7 @@ comme aujourd'hui).
 
 | Route actuelle (fichier)                          | Nouvelle implémentation (DB)                                   |
 |----------------------------------------------------|------------------------------------------------------------------|
-| `GET ?user=X` lit `state_X.json`                   | `SELECT json_data, rev FROM pc_state WHERE user = X`             |
+| `GET ?user=X` lit `state_X.json`                   | `SELECT json_data, rev FROM pc_state WHERE nom_utilisateur = X`  |
 | En-tête `X-State-Rev` = `md5($contenu_fichier)`    | `X-State-Rev` = colonne `rev` (déjà un md5 stocké)                |
 | `POST ?user=X` écrit après vérif `X-Base-Rev`      | `SELECT rev ...` pour comparer, puis `INSERT ... ON DUPLICATE KEY UPDATE` |
 | Sauvegarde avant écrasement (`doBackup`)            | `INSERT INTO pc_state_backups` avant le `UPDATE`, puis purge >10  |
