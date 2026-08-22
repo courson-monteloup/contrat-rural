@@ -1,0 +1,86 @@
+name: Tests API state.php
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Lint + tests boîte noire (API state.php)
+    runs-on: ubuntu-latest
+
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: contrat_rural_test
+          MARIADB_USER: contrat_rural_test
+          MARIADB_PASSWORD: contrat_rural_test_pw
+          MARIADB_ROOT_PASSWORD: rootpw-ci-only
+        ports:
+          - 3308:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      CONTRAT_RURAL_TEST_SKIP_DB_CONTAINER: "1"
+      CONTRAT_RURAL_TEST_DB_HOST: 127.0.0.1
+      CONTRAT_RURAL_TEST_DB_PORT: "3308"
+      CONTRAT_RURAL_TEST_DB_NAME: contrat_rural_test
+      CONTRAT_RURAL_TEST_DB_USER: contrat_rural_test
+      CONTRAT_RURAL_TEST_DB_PASS: contrat_rural_test_pw
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Installer PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: mbstring, pdo_mysql, curl, json
+          coverage: none
+
+      - name: Lint syntaxique (php -l) de tous les fichiers PHP du repo
+        run: |
+          set -euo pipefail
+          lint_status=0
+          while IFS= read -r -d '' file; do
+            if ! php -l "$file" > /tmp/lint_output.txt 2>&1; then
+              echo "::error file=$file::Erreur de syntaxe PHP"
+              cat /tmp/lint_output.txt
+              lint_status=1
+            fi
+          done < <(find . -type f -name '*.php' -not -path './vendor/*' -print0)
+          exit $lint_status
+
+      - name: Attendre que MariaDB soit prête
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 60); do
+            if php -r '
+                try {
+                    new PDO(
+                        "mysql:host=" . getenv("CONTRAT_RURAL_TEST_DB_HOST") . ";port=" . getenv("CONTRAT_RURAL_TEST_DB_PORT"),
+                        getenv("CONTRAT_RURAL_TEST_DB_USER"),
+                        getenv("CONTRAT_RURAL_TEST_DB_PASS"),
+                        [PDO::ATTR_TIMEOUT => 2]
+                    );
+                    exit(0);
+                } catch (Throwable $e) {
+                    exit(1);
+                }
+            '; then
+              echo "Base disponible."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "La base de test n'a pas répondu à temps." >&2
+          exit 1
+
+      - name: Suite de tests boîte noire (schéma + serveur + tests)
+        run: bash tests-api/run.sh
