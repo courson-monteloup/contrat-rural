@@ -23,7 +23,7 @@ if (!hash_equals(SECRET_TOKEN, $token)) {
 function sanitizeUser($u) {
   $u = trim($u ?? '');
   $u = preg_replace('/[^a-zA-Z0-9\-_àâéèêëîïôùûüçÀÂÉÈÊËÎÏÔÙÛÜÇ]/u', '', $u);
-  return substr($u, 0, 30);
+  return mb_substr($u, 0, 30, 'UTF-8');
 }
 
 function fetchState(PDO $pdo, string $user): ?array {
@@ -63,14 +63,14 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 // --- Action : list ---
 if ($action === 'list' && $method === 'GET') {
-  $rows = $pdo->query('SELECT nom_utilisateur, updated_at FROM pc_state')->fetchAll();
+  $rows = $pdo->query('SELECT nom_utilisateur, UNIX_TIMESTAMP(updated_at) AS ts FROM pc_state')->fetchAll();
   $result = [];
   foreach ($rows as $row) {
     $user = $row['nom_utilisateur'];
     $result[] = [
       'user'         => $user,
       'label'        => $user !== '' ? $user : 'Partagé',
-      'lastModified' => date('c', strtotime($row['updated_at'])),
+      'lastModified' => date('c', (int)$row['ts']),
     ];
   }
   usort($result, fn($a, $b) => strcmp($a['label'], $b['label']));

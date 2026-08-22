@@ -35,6 +35,15 @@ final class ApiClient {
         return $this->request('POST', ['action' => 'copy', 'from' => $from, 'to' => $to], '');
     }
 
+    /**
+     * Accès générique au contrat HTTP, pour les scénarios que les méthodes
+     * dédiées ci-dessus ne couvrent pas (méthode HTTP arbitraire, OPTIONS,
+     * corps brut de taille contrôlée, requête sans passer par ?user=...).
+     */
+    public function rawRequest(string $method, array $query, ?string $rawBody = null, array $extraHeaders = []): array {
+        return $this->request($method, $query, $rawBody, $extraHeaders);
+    }
+
     private function request(string $method, array $query, ?string $rawBody, array $extraHeaders = []): array {
         $url = $this->baseUrl . '/api/state.php?' . http_build_query($query);
         $headers = array_merge(['X-Token: ' . $this->token], $extraHeaders);

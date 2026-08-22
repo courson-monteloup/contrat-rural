@@ -26,5 +26,5 @@ CREATE TABLE IF NOT EXISTS pc_state_backups (
   nom_utilisateur VARCHAR(30) NOT NULL,
   json_data       LONGTEXT NOT NULL,
   saved_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_pc_state_backups_user_saved (nom_utilisateur, saved_at)
+  INDEX idx_pc_state_backups_user_id (nom_utilisateur, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

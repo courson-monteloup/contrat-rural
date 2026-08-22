@@ -5,6 +5,9 @@ config/db_config.php
 data/state_*.json
 data/backups/
 
+# Test harness runtime artifacts
+tests-api/.server.log
+
 # macOS
 .DS_Store
 .AppleDouble

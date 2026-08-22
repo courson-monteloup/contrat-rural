@@ -35,6 +35,11 @@ function api(): ApiClient {
 $caseFiles = glob($root . '/cases/*.php');
 sort($caseFiles);
 
+if (empty($caseFiles)) {
+    fwrite(STDERR, "Aucun fichier de test trouvé dans " . $root . "/cases/*.php — vérifier le chemin ou le checkout.\n");
+    exit(1);
+}
+
 foreach ($caseFiles as $file) {
     $GLOBALS['__test_current_file'] = basename($file);
     fwrite(STDOUT, "\n== " . basename($file) . " ==\n");

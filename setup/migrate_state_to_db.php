@@ -19,7 +19,6 @@
  * que setup/setup_registre.php dans registre-vulnerables).
  */
 
-require_once __DIR__ . '/../config/db_config.php';
 require_once __DIR__ . '/../api/lib/db.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -84,11 +83,46 @@ try {
     foreach ($files as $file) {
         $base = basename($file, '.json');
         $user = $base === 'state' ? '' : substr($base, 6); // 'state_' = 6 caractères
+
+        // Defense-in-depth : un nom de fichier réel avec des caractères que
+        // sanitizeUser() (api/state.php) supprimerait importerait vers une clé
+        // que l'application ne pourra plus jamais atteindre, tout en rapportant
+        // "identique": true (la vérification ne compare qu'à ce qui a été
+        // inséré, pas à ce que l'appli lira ensuite). Les noms de fichiers sont
+        // normalement contrôlés (créés par cette appli), donc ce cas ne devrait
+        // jamais se produire — mais on le rejette explicitement plutôt que de
+        // l'importer silencieusement dans un coin mort.
+        $userAttendu = preg_replace('/[^a-zA-Z0-9\-_àâéèêëîïôùûüçÀÂÉÈÊËÎÏÔÙÛÜÇ]/u', '', $user);
+        if ($userAttendu !== $user || strlen($user) > 30) {
+            $rapport[] = [
+                'fichier'   => basename($file),
+                'user'      => $user,
+                'octets'    => null,
+                'identique' => false,
+                'erreur'    => 'Nom d\'utilisateur dérivé du fichier contient des caractères que sanitizeUser() supprimerait (ou dépasse 30 caractères) — fichier ignoré, voir setup/migrate_state_to_db.php.',
+            ];
+            throw new RuntimeException("Nom d'utilisateur invalide dérivé de $file (correspondrait à une clé inatteignable après sanitizeUser())");
+        }
+
         $contenu = file_get_contents($file);
         if ($contenu === false) {
             throw new RuntimeException("Lecture impossible : $file");
         }
         $rev = md5($contenu);
+
+        // Filet de sécurité contre un re-run accidentel post-cutover : si une
+        // ligne existe déjà pour cet utilisateur (le cutover a eu lieu et
+        // l'appli a déjà écrit dessus), on la sauvegarde avant de l'écraser —
+        // même schéma que backupState() dans api/state.php. Un re-run devient
+        // ainsi récupérable (l'ancien contenu live est dans pc_state_backups)
+        // au lieu d'un écrasement silencieux et irréversible.
+        $existant = $pdo->prepare('SELECT json_data FROM pc_state WHERE nom_utilisateur = ?');
+        $existant->execute([$user]);
+        $ligneExistante = $existant->fetch();
+        if ($ligneExistante !== false) {
+            $pdo->prepare('INSERT INTO pc_state_backups (nom_utilisateur, json_data) VALUES (?, ?)')
+                ->execute([$user, $ligneExistante['json_data']]);
+        }
 
         $pdo->prepare(
             'INSERT INTO pc_state (nom_utilisateur, json_data, rev) VALUES (?, ?, ?)
