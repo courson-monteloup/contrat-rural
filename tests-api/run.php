@@ -12,6 +12,13 @@ require_once $root . '/lib/assert.php';
 require_once $root . '/lib/runner.php';
 require_once $root . '/lib/ApiClient.php';
 
+// Constantes DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS/DB_CHARSET, nécessaires à
+// tests-api/lib/helpers.php (test_db()) : ce process CLI est distinct de celui
+// de tests-api/bootstrap/setup_test_db.php, donc rien ne les a encore définies
+// ici. Même résolution de chemin que api/lib/db.php.
+require_once (getenv('CONTRAT_RURAL_DB_CONFIG_PATH') ?: ($root . '/config.test.php'));
+require_once $root . '/lib/helpers.php';
+
 // Valeur identique à SECRET_TOKEN dans api/state.php. Ce token est déjà
 // public (visible en clair dans contrat_rural.html côté client — voir la
 // mémoire de sécurité du projet) : le dupliquer ici n'introduit aucune fuite
