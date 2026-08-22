@@ -1,3 +1,6 @@
+# Secrets de configuration (jamais commités)
+config/db_config.php
+
 # User state files (OVH server data)
 data/state_*.json
 data/backups/
