@@ -1421,15 +1421,15 @@ Copy `config/db_config.sample.php` to a local, gitignored `config/db_config.php`
 - `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASS`: the exact same values as `repos/registre-vulnerables/config/db_config.php` (same MySQL account, shared database).
 - `MIGRATE_TOKEN`: the value generated above (a fresh token, not reused from `registre_vulnerables`' `SETUP_TOKEN`).
 
-- [ ] **Step 2: Confirm with the project owner, then upload via SFTP**
+- [ ] **Step 2: Confirm with the project owner, then upload the DB scaffolding via SFTP — WITHOUT `api/state.php`**
 
-Ask for explicit go-ahead, then upload (new and changed files only):
+Ask for explicit go-ahead, then upload (new and changed files only). **`api/state.php` is deliberately excluded from this step** — the old, file-based `api/state.php` must stay live on the server until the migration below has run and been verified. If the new DB-backed `api/state.php` went live before the migration imports the old files, a real user write in the meantime would land in `pc_state`, and the migration's `ON DUPLICATE KEY UPDATE` would then silently overwrite it with the stale file snapshot — silent production data loss. Uploading it separately, after the import is verified, is the only way to avoid that.
+
 ```
 config/db_config.php       (new — real secrets, from Step 1)
 config/db_config.sample.php (new)
 config/.htaccess            (new)
 api/lib/db.php               (new)
-api/state.php                 (modified)
 docs/schema.sql               (new)
 setup/migrate_state_to_db.php (new)
 ```
@@ -1437,6 +1437,10 @@ setup/migrate_state_to_db.php (new)
 - [ ] **Step 3: Run the migration endpoint once**
 
 Visit `https://courson-monteloup.fr/apps/contrat_rural/setup/migrate_state_to_db.php`, submit the `MIGRATE_TOKEN` from Step 1. Confirm the JSON response has `"ok": true` and `"identique": true` for all 4 files (`state.json`, `state_Utilisateur1.json`, `state_Utilisateur2.json`, `state_Utilisateur2Test.json`) before proceeding — if any entry is `false` or the response is a `500` error, **stop**: nothing was written (the script's transaction rolled back), the original files are untouched, safe to investigate without time pressure.
+
+- [ ] **Step 3bis: Upload `api/state.php` — this is the actual cutover moment**
+
+Only after Step 3's `"identique": true` confirmation, upload the modified `api/state.php`. From this point on, all reads and writes go through MySQL. Keep the window between "old `api/state.php` still live" (end of Step 2) and "new `api/state.php` uploaded" (this step) as short as possible — ideally confirm with the project owner that nobody is actively using the app during that window. Any save that happens during that window is written to the old file-based storage, and since the migration in Step 3 has already run, that file will not be picked up again — the write would be silently lost from the app's point of view once the new `api/state.php` goes live.
 
 - [ ] **Step 4: Spot-check through the real app**
 
