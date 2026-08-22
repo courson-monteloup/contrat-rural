@@ -5,15 +5,6 @@ declare(strict_types=1);
  * action=list (annuaire des états existants) et action=copy (duplication
  * d'un état vers un autre utilisateur, avec sauvegarde de la cible avant
  * écrasement).
- *
- * Le scénario "copy sauvegarde le contenu précédent de la cible avant
- * écrasement" est volontairement absent de cette version : il repose sur
- * backups_count_for_user (pc_state_backups), jamais alimentée par le code
- * actuel basé fichiers (doBackup() n'écrit que sur disque), donc l'assertion
- * +1 échouerait pour de vrai contre l'implémentation actuelle — contrairement
- * aux deux scénarios de 03_backups_rotation_test.php, dont les inégalités/
- * égalités contre zéro sont trivialement vraies aujourd'hui. Ce scénario sera
- * réintroduit en Tâche 4, une fois api/state.php basé sur la base.
  */
 
 t('list contient les utilisateurs récemment écrits, triés par label', function () {
@@ -51,4 +42,19 @@ t('copy vers une source inexistante → 404', function () {
     $c = api();
     $resp = $c->copy(unique_marker('n_existe_pas'), unique_marker('cible'));
     assert_status($resp, 404);
+});
+
+t('copy sauvegarde le contenu précédent de la cible avant écrasement', function () {
+    $c = api();
+    $from = unique_marker('copy_src2');
+    $to = unique_marker('copy_dst2');
+    $ancienContenuDst = json_encode(['items' => [['id' => 'ancien']], 'parametres' => []]);
+    $c->postState($to, $ancienContenuDst);
+    $countAvant = backups_count_for_user($to);
+
+    $c->postState($from, json_encode(['items' => [['id' => 'nouveau']], 'parametres' => []]));
+    $resp = $c->copy($from, $to);
+    assert_status($resp, 200);
+
+    assert_eq($countAvant + 1, backups_count_for_user($to), 'une sauvegarde de plus doit exister pour la cible');
 });
