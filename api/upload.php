@@ -1,5 +1,7 @@
 <?php
-define('SECRET_TOKEN', 'ANCIEN_TOKEN_RETIRE');
+require_once __DIR__ . '/../../portail/api/lib/auth.php';
+bootSession();
+
 define('UPLOAD_DIR',   __DIR__ . '/../uploads/');
 define('MAX_SIZE',     10 * 1024 * 1024); // 10 Mo
 
@@ -10,13 +12,12 @@ $origin = isset($_SERVER['HTTP_HOST'])
   ? (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] : '';
 header('Access-Control-Allow-Origin: ' . $origin);
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: X-Token, Content-Type');
+header('Access-Control-Allow-Headers: X-CSRF-Token, Content-Type');
+header('Access-Control-Allow-Credentials: true');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
-$token = $_SERVER['HTTP_X_TOKEN'] ?? '';
-if (!hash_equals(SECRET_TOKEN, $token)) {
-    http_response_code(401); echo json_encode(['error' => 'Unauthorized']); exit;
-}
+$compte = requireLogin();
+verifierCsrfToken();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405); echo json_encode(['error' => 'Method not allowed']); exit;

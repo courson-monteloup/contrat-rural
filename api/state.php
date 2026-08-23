@@ -1,7 +1,7 @@
 <?php
-define('SECRET_TOKEN', 'ANCIEN_TOKEN_RETIRE');
-
 require_once __DIR__ . '/lib/db.php';
+require_once __DIR__ . '/../../portail/api/lib/auth.php';
+bootSession();
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -10,15 +10,14 @@ $origin = isset($_SERVER['HTTP_HOST'])
   : '';
 header('Access-Control-Allow-Origin: ' . $origin);
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: X-Token, Content-Type, X-Base-Rev');
+header('Access-Control-Allow-Headers: X-CSRF-Token, Content-Type, X-Base-Rev');
+header('Access-Control-Allow-Credentials: true');
 header('Access-Control-Expose-Headers: X-State-Rev');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
-$token = $_SERVER['HTTP_X_TOKEN'] ?? '';
-if (!hash_equals(SECRET_TOKEN, $token)) {
-  http_response_code(401); echo json_encode(['error' => 'Unauthorized']); exit;
-}
+$compte = requireLogin();
+verifierCsrfToken();
 
 function sanitizeUser($u) {
   $u = trim($u ?? '');

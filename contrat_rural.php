@@ -1,3 +1,8 @@
+<?php
+require_once __DIR__ . '/../portail/api/lib/auth.php';
+bootSession();
+requireLoginPage();
+?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -13,8 +18,10 @@
     a { color: inherit; text-decoration: none; }
 
     header { background: #1a3a5c; color: #fff; padding: 14px 32px; display: flex; align-items: center; gap: 14px; }
-    .logo-circle { width: 42px; height: 42px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+    .logo-circle { width: 42px; height: 42px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; transition: transform 0.15s; }
     .logo-circle img { width: 100%; height: 100%; object-fit: cover; }
+    a.logo-link { display: flex; }
+    a.logo-link:hover .logo-circle { transform: scale(1.08); }
     .header-title { flex: 1; }
     header h1 { font-size: 1.15rem; font-weight: 700; }
     header p { font-size: 0.78rem; opacity: 0.7; margin-top: 1px; }
@@ -278,16 +285,18 @@
 <body>
 
 <header>
-  <div class="logo-circle">
-    <img src="logo_courson_transpa_small400x400.png" alt="Courson" />
-  </div>
+  <a class="logo-link" href="/apps/index.html" title="Retour à l'accueil du portail">
+    <div class="logo-circle">
+      <img src="logo_courson_transpa_small400x400.png" alt="Courson" />
+    </div>
+  </a>
   <div class="header-title">
     <h1>Contrats Ruraux 2026–2033</h1>
     <p>Courson-Monteloup · Outil de planification budgétaire</p>
   </div>
   <div class="header-actions">
-    <button class="btn btn-user" id="user-switch-btn" onclick="openUserPicker(false)" title="Changer d'utilisateur">
-      <span style="opacity:.85">👤</span> <span id="user-current-label">—</span> <span style="opacity:.6;font-size:.7rem">▾</span>
+    <button class="btn btn-user" id="user-switch-btn" onclick="openUserPicker(false)" title="Changer de version">
+      <span style="opacity:.85">📁</span> <span id="user-current-label">—</span> <span style="opacity:.6;font-size:.7rem">▾</span>
     </button>
     <button class="btn btn-secondary" onclick="manualSave()" id="save-btn">💾 Sauvegarder</button>
     <button class="btn btn-secondary" onclick="openParamsModal()">⚙ Paramètres</button>
@@ -311,7 +320,7 @@
     <button class="tab-btn" onclick="switchTab('emprunts',this)">💳 Emprunts</button>
     <button class="tab-btn" onclick="switchTab('charts',this)">📈 Graphiques</button>
     <button class="tab-btn" onclick="switchTab('dossier',this)">📁 Dossier CoR</button>
-    <button class="tab-btn" onclick="switchTab('elus',this)">👥 Élus</button>
+    <button class="tab-btn" onclick="switchTab('elus',this)">📁 Versions</button>
   </div>
 
   <!-- Tab: Commune -->
@@ -566,7 +575,7 @@
     </div>
     <div class="form-divider"></div>
     <div class="form-group">
-      <label>Utilisateur actuel</label>
+      <label>Version active</label>
       <div style="display:flex;gap:8px;align-items:center">
         <input type="text" id="p-username" maxlength="30" readonly style="background:#f3f4f6;color:#374151;flex:1" />
         <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-params');openUserPicker(false);">Changer…</button>
@@ -582,23 +591,24 @@
   </div>
 </div>
 
-<!-- ===================== Modale sélection d'utilisateur ===================== -->
+<!-- ===================== Modale sélection de version ===================== -->
 <div class="modal-overlay locked" id="modal-user-picker">
   <div class="modal" style="max-width:520px">
     <div class="modal-header">
-      <span class="modal-title">👤 Choisir un utilisateur</span>
+      <span class="modal-title">📁 Choisir une version</span>
       <button class="modal-close" id="user-picker-close" onclick="closeUserPicker()" style="display:none">✕</button>
     </div>
     <p style="font-size:.85rem;color:#555;margin-bottom:14px">
-      Chaque utilisateur dispose de sa propre version des données (un fichier sur le serveur).
-      Sélectionnez votre nom dans la liste ou créez un nouvel utilisateur.
+      Chaque version (budget, scénario…) est sauvegardée séparément sur le serveur.
+      Sélectionnez une version dans la liste ou créez-en une nouvelle — n'importe quel
+      compte connecté peut ouvrir ou modifier n'importe quelle version.
     </p>
     <div id="user-picker-list" style="margin-bottom:14px"><p style="color:#888;font-size:.85rem">Chargement…</p></div>
     <div class="form-divider"></div>
     <div class="form-group">
-      <label>Créer un nouvel utilisateur</label>
+      <label>Créer une nouvelle version</label>
       <div style="display:flex;gap:8px">
-        <input id="new-user-input" maxlength="30" placeholder="ex: camille" style="flex:1;padding:6px 9px;border:1px solid #dde1e7;border-radius:6px;font-size:.85rem" onkeydown="if(event.key==='Enter')createNewUser()" />
+        <input id="new-user-input" maxlength="30" placeholder="ex: Budget 2027" style="flex:1;padding:6px 9px;border:1px solid #dde1e7;border-radius:6px;font-size:.85rem" onkeydown="if(event.key==='Enter')createNewUser()" />
         <button class="btn btn-primary" onclick="createNewUser()">+ Créer</button>
       </div>
       <small style="color:#6b7280;font-size:.72rem;margin-top:4px">Lettres, chiffres, tirets — 30 caractères max.</small>
@@ -1053,7 +1063,10 @@ function sortCol(col){if(itemSort.col===col)itemSort.dir*=-1;else{itemSort.col=c
 
 /* ---- API serveur ---- */
 const API_URL   = 'api/state.php';
-const API_TOKEN = 'ANCIEN_TOKEN_RETIRE';
+// Identité fournie par le portail (session /apps/) — plus de jeton statique.
+// CSRF_TOKEN est capturé au chargement (voir la vérification de session en fin
+// de fichier) puis renvoyé sur chaque écriture (POST) via X-CSRF-Token.
+let CSRF_TOKEN = null;
 const userParam = () => `?user=${encodeURIComponent(state.ui.userName||'')}`;
 // Verrouillage optimiste : révision du fichier serveur chargé ('' = pas de fichier).
 // var (pas let) : exposé sur window pour le test runner.
@@ -1066,9 +1079,9 @@ async function saveToServer(){
     // userName n'est pas sérialisé sur le serveur (identité client uniquement)
     const {userName:_ignore, ...uiSansUser}=state.ui||{};
     const data={...state,ui:uiSansUser,lastModified:new Date().toISOString().slice(0,10)};
-    const headers={'Content-Type':'application/json','X-Token':API_TOKEN};
+    const headers={'Content-Type':'application/json','X-CSRF-Token':CSRF_TOKEN};
     if(serverRev!==null)headers['X-Base-Rev']=serverRev;
-    const resp=await fetch(API_URL+userParam(),{method:'POST',headers,body:JSON.stringify(data)});
+    const resp=await fetch(API_URL+userParam(),{method:'POST',headers,credentials:'include',body:JSON.stringify(data)});
     if(resp.status===409){
       conflitServeur=true;
       alert("⚠ Conflit de sauvegarde : ce dossier a été modifié depuis un autre onglet ou appareil.\n\nVos modifications ne sont plus envoyées au serveur pour ne pas écraser l'autre version.\nRechargez la page pour repartir de la dernière version enregistrée.");
@@ -1087,7 +1100,7 @@ async function saveToServer(){
 async function loadFromServer(user){
   const u=(user!==undefined)?user:(state.ui.userName||'');
   try{
-    const resp=await fetch(API_URL+`?user=${encodeURIComponent(u)}`,{headers:{'X-Token':API_TOKEN}});
+    const resp=await fetch(API_URL+`?user=${encodeURIComponent(u)}`,{credentials:'include'});
     if(!resp.ok)return{ok:false,data:null};
     if(resp.headers&&resp.headers.get){const r=resp.headers.get('X-State-Rev');if(r!==null)serverRev=r;}
     return{ok:true,data:await resp.json()};
@@ -1251,24 +1264,26 @@ function updateUserSelectorLabel(){
   const btn=document.getElementById("user-switch-btn");
   if(!label||!btn)return;
   const name=state.ui.userName||'';
-  label.textContent=name||"Aucun utilisateur";
+  label.textContent=name||"Aucune version";
   btn.classList.toggle("empty",!name);
 }
 
 async function fetchUserList(){
   try{
-    const resp=await fetch(API_URL+'?action=list',{headers:{'X-Token':API_TOKEN}});
+    const resp=await fetch(API_URL+'?action=list',{credentials:'include'});
     if(!resp.ok)return [];
     const list=await resp.json();
-    // On masque le fichier partagé (user vide) — chaque élu doit avoir son propre fichier
+    // On masque la version "Partagé" (nom vide, héritée de l'ancien fichier unique) —
+    // décision à reconfirmer une fois les valeurs réelles de nom_utilisateur vérifiées
+    // en base (voir plan de migration SSO).
     return (Array.isArray(list)?list:[]).filter(u=>u.user&&u.user.length>0);
-  }catch(err){console.warn("Liste utilisateurs indisponible:",err.message);return [];}
+  }catch(err){console.warn("Liste des versions indisponible:",err.message);return [];}
 }
 
 async function openUserPicker(initial){
   const m=document.getElementById("modal-user-picker");
   const closeBtn=document.getElementById("user-picker-close");
-  // Croix visible seulement si on a déjà un utilisateur (changement, pas démarrage forcé)
+  // Croix visible seulement si une version est déjà active (changement, pas démarrage forcé)
   closeBtn.style.display=(state.ui.userName&&!initial)?"":"none";
   document.body.classList.toggle("app-locked",!state.ui.userName);
   m.classList.add("open");
@@ -1276,7 +1291,7 @@ async function openUserPicker(initial){
   listEl.innerHTML='<p style="color:#888;font-size:.85rem">Chargement…</p>';
   const users=await fetchUserList();
   if(!users.length){
-    listEl.innerHTML='<p style="color:#888;font-size:.85rem;font-style:italic">Aucun utilisateur enregistré pour le moment. Créez le premier ci-dessous.</p>';
+    listEl.innerHTML='<p style="color:#888;font-size:.85rem;font-style:italic">Aucune version enregistrée pour le moment. Créez la première ci-dessous.</p>';
     return;
   }
   const fmt=d=>{try{return new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return '';}};
@@ -1301,13 +1316,13 @@ function closeUserPicker(){
 
 async function selectUserFromPicker(name){
   const clean=sanitizeUserName(name);
-  if(!clean){alert("Nom invalide.");return;}
-  // Charge le fichier du nouvel utilisateur AVANT de basculer : en cas d'erreur
-  // serveur on annule, sinon on risquerait d'écraser son fichier avec les
-  // données de l'utilisateur précédent.
+  if(!clean){alert("Nom de version invalide.");return;}
+  // Charge le fichier de la version cible AVANT de basculer : en cas d'erreur
+  // serveur on annule, sinon on risquerait d'écraser cette version avec les
+  // données de la version précédemment active.
   const server=await loadFromServer(clean);
   if(!server||!server.ok){
-    alert("Serveur injoignable — changement d'utilisateur annulé pour ne pas risquer d'écraser des données. Réessayez.");
+    alert("Serveur injoignable — changement de version annulé pour ne pas risquer d'écraser des données. Réessayez.");
     return;
   }
   state.ui.userName=clean;
@@ -1329,11 +1344,11 @@ async function createNewUser(){
   const input=document.getElementById("new-user-input");
   const raw=input.value;
   const clean=sanitizeUserName(raw);
-  if(!clean){alert("Veuillez saisir un nom valide (lettres, chiffres, tirets).");return;}
+  if(!clean){alert("Veuillez saisir un nom de version valide (lettres, chiffres, tirets).");return;}
   // Vérifie si déjà existant
   const users=await fetchUserList();
   if(users.some(u=>u.user===clean)){
-    if(!confirm(`L'utilisateur "${clean}" existe déjà. Charger son fichier ?`))return;
+    if(!confirm(`La version "${clean}" existe déjà. L'ouvrir ?`))return;
   }
   input.value='';
   await selectUserFromPicker(clean);
@@ -2381,27 +2396,27 @@ async function renderElusTab(){
   const moi=state.ui.userName||'';
   if(!moi){
     el.innerHTML=`<div style="padding:16px;background:#fff3cd;border-radius:8px;border:1px solid #ffc107">
-      ⚠️ Choisissez votre nom d'utilisateur avec le bouton <button class="btn btn-outline btn-sm" onclick="openUserPicker(false)">👤 Choisir un utilisateur</button> pour activer votre version personnelle.
+      ⚠️ Choisissez ou créez une version avec le bouton <button class="btn btn-outline btn-sm" onclick="openUserPicker(false)">📁 Choisir une version</button> pour l'activer.
     </div>`;
     return;
   }
   el.innerHTML='<p style="color:#888">Chargement de la liste…</p>';
   try{
-    const resp=await fetch(API_URL+'?action=list',{headers:{'X-Token':API_TOKEN}});
+    const resp=await fetch(API_URL+'?action=list',{credentials:'include'});
     if(!resp.ok)throw new Error('HTTP '+resp.status);
     const list=await resp.json();
     if(!list.length){el.innerHTML='<p style="color:#888">Aucun fichier sur le serveur.</p>';return;}
     const fmt=d=>new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     let html=`<table style="width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">
       <thead><tr style="background:#f0f4f8;font-size:.75rem;text-transform:uppercase;color:#666">
-        <th style="padding:10px 14px;text-align:left">Élu</th>
+        <th style="padding:10px 14px;text-align:left">Version</th>
         <th style="padding:10px 14px;text-align:left">Dernière modif.</th>
         <th style="padding:10px 14px;text-align:right">Action</th>
       </tr></thead><tbody>`;
     for(const f of list){
       const estMoi=f.user===moi;
       html+=`<tr style="border-top:1px solid #e8edf2">
-        <td style="padding:10px 14px;font-weight:${estMoi?'700':'400'}">${esc(f.label)}${estMoi?' <span style="font-size:.7rem;color:#2e7d32">(moi)</span>':''}</td>
+        <td style="padding:10px 14px;font-weight:${estMoi?'700':'400'}">${esc(f.label)}${estMoi?' <span style="font-size:.7rem;color:#2e7d32">(active)</span>':''}</td>
         <td style="padding:10px 14px;color:#555">${fmt(f.lastModified)}</td>
         <td style="padding:10px 14px;text-align:right">${estMoi?'—':`<button class="btn btn-outline btn-sm" onclick="dupliquerFichier('${esc(f.user)}')">⬇ Dupliquer</button>`}</td>
       </tr>`;
@@ -2413,12 +2428,12 @@ async function renderElusTab(){
 
 async function dupliquerFichier(fromUser){
   const moi=state.ui.userName||'';
-  if(!moi){alert("Définissez d'abord votre nom dans Paramètres.");return;}
+  if(!moi){alert("Choisissez d'abord une version active.");return;}
   const label=fromUser===''?'Partagé':fromUser;
-  if(!confirm(`Remplacer votre fichier par celui de "${label}" ?\nVotre travail actuel sera écrasé.`))return;
+  if(!confirm(`Remplacer la version active par celle de "${label}" ?\nVotre travail actuel sera écrasé.`))return;
   try{
     const resp=await fetch(`${API_URL}?action=copy&from=${encodeURIComponent(fromUser)}&to=${encodeURIComponent(moi)}`,
-      {method:'POST',headers:{'X-Token':API_TOKEN}});
+      {method:'POST',headers:{'X-CSRF-Token':CSRF_TOKEN},credentials:'include'});
     if(!resp.ok)throw new Error('HTTP '+resp.status);
     const server=await loadFromServer();
     if(server&&server.ok&&server.data&&server.data.items&&server.data.parametres){
@@ -2779,7 +2794,7 @@ async function uploadItemFiles(input, fileType='photos'){
   progress.style.display='inline';
   progress.textContent='Envoi en cours…';
   try{
-    const resp=await fetch('api/upload.php',{method:'POST',headers:{'X-Token':API_TOKEN},body:fd});
+    const resp=await fetch('api/upload.php',{method:'POST',headers:{'X-CSRF-Token':CSRF_TOKEN},credentials:'include',body:fd});
     if(!resp.ok){
       const err=await resp.json().catch(()=>({}));
       progress.textContent=`⚠ Erreur serveur : ${err.error||resp.status}`;
@@ -3125,20 +3140,32 @@ function renderAll(){
   if(document.getElementById("tab-dossier").classList.contains("active"))renderDossierTab();
 }
 if(!window.location.hash.includes('test')){
-  loadState().then(()=>{
-    renderAll();
-    updateUserSelectorLabel();
-    // Modales : clic sur le fond ferme — sauf la modale "locked" (sélecteur d'utilisateur au démarrage)
-    document.querySelectorAll(".modal-overlay").forEach(o=>o.addEventListener("click",e=>{
-      if(e.target!==o)return;
-      if(o.id==="modal-user-picker" && !state.ui.userName)return; // bloquée tant qu'aucun user
-      o.classList.remove("open");
-    }));
-    // Si aucun utilisateur défini → ouvre la modale en mode "initial" (non fermable)
-    if(!state.ui.userName){
-      openUserPicker(true);
-    }
-  });
+  // Accès réservé aux comptes connectés sur le portail — sans session /apps/
+  // valide, api/state.php répond 401 sur tout de toute façon ; on redirige
+  // d'abord vers le hub plutôt que de laisser l'app charger à vide.
+  fetch('/apps/portail/api/portail.php?action=me',{credentials:'include'})
+    .then(r=>r.json())
+    .then(meData=>{
+      if(!meData.compte){
+        location.href='/apps/index.html?retour='+encodeURIComponent(location.pathname);
+        return;
+      }
+      CSRF_TOKEN=meData.csrf_token;
+      loadState().then(()=>{
+        renderAll();
+        updateUserSelectorLabel();
+        // Modales : clic sur le fond ferme — sauf la modale "locked" (sélecteur de version au démarrage)
+        document.querySelectorAll(".modal-overlay").forEach(o=>o.addEventListener("click",e=>{
+          if(e.target!==o)return;
+          if(o.id==="modal-user-picker" && !state.ui.userName)return; // bloquée tant qu'aucune version choisie
+          o.classList.remove("open");
+        }));
+        // Si aucune version choisie → ouvre la modale en mode "initial" (non fermable)
+        if(!state.ui.userName){
+          openUserPicker(true);
+        }
+      });
+    });
 }
 </script>
 </body>

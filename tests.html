@@ -60,7 +60,7 @@
   <h1>Tests — Contrat Rural</h1>
   <div class="actions">
     <button onclick="runTests()">▶ Relancer</button>
-    <a href="contrat_rural.html" style="color:#fff;text-decoration:none;padding:6px 13px;border-radius:6px;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);font-size:0.85rem;font-weight:600">← Retour à l'app</a>
+    <a href="contrat_rural.php" style="color:#fff;text-decoration:none;padding:6px 13px;border-radius:6px;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);font-size:0.85rem;font-weight:600">← Retour à l'app</a>
   </div>
 </header>
 
@@ -71,7 +71,7 @@
 <div id="results"></div>
 
 <!-- Iframe caché qui charge l'app avec #test pour skipper l'init -->
-<iframe id="app" src="contrat_rural.html#test"></iframe>
+<iframe id="app" src="contrat_rural.php#test"></iframe>
 
 <script src="tests/runner.js"></script>
 <script src="tests/fixtures.js"></script>
@@ -123,7 +123,7 @@ iframe.onload = () => {
   const missing = required.filter(name => typeof w[name] === 'undefined');
   if(missing.length){
     document.getElementById('summary').innerHTML =
-      `<div class="big ko">✗ Fonctions manquantes dans contrat_rural.html : ${missing.join(', ')}</div>`;
+      `<div class="big ko">✗ Fonctions manquantes dans contrat_rural.php : ${missing.join(', ')}</div>`;
     return;
   }
   TestRunner.setAppWindow(w);
