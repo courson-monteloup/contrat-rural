@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 #
 # Lance la suite de tests boîte noire de api/state.php de bout en bout :
-#   1. démarre une base MariaDB de test jetable (docker), sauf si
-#      CONTRAT_RURAL_TEST_SKIP_DB_CONTAINER=1 (CI : le service container est déjà là) ;
+#   1. démarre une base MySQL 8 de test jetable (docker, même moteur que la prod OVH),
+#      sauf si CONTRAT_RURAL_TEST_SKIP_DB_CONTAINER=1 (CI : service container déjà là) ;
 #   2. applique docs/schema.sql (tables pc_state / pc_state_backups) ;
-#   3. démarre `php -S` sur le repo, pointé vers cette base de test ;
-#   4. exécute tests-api/run.php via de vraies requêtes HTTP ;
-#   5. arrête le serveur PHP et le conteneur (sauf s'il était externe).
+#   3. monte un docroot temporaire qui reproduit la prod : apps/contrat_rural (copie
+#      du dépôt) + apps/portail/api/lib/auth.php (stub de session, tests-api/stubs/) ;
+#   4. démarre `php -S` (plusieurs workers : requêtes réellement concurrentes) ;
+#   5. exécute tests-api/run.php via de vraies requêtes HTTP ;
+#   6. arrête le serveur PHP et le conteneur (sauf s'il était externe).
 
 set -euo pipefail
 
@@ -20,6 +22,7 @@ DB_USER="${CONTRAT_RURAL_TEST_DB_USER:-contrat_rural_test}"
 DB_PASS="${CONTRAT_RURAL_TEST_DB_PASS:-contrat_rural_test_pw}"
 APP_PORT="${CONTRAT_RURAL_TEST_APP_PORT:-8098}"
 SKIP_DB_CONTAINER="${CONTRAT_RURAL_TEST_SKIP_DB_CONTAINER:-0}"
+DB_IMAGE="${CONTRAT_RURAL_TEST_DB_IMAGE:-mysql:8.0}"
 CONTAINER_NAME="contrat-rural-test-db"
 ROOT_PW="rootpw-local-test-only"
 
@@ -31,15 +34,21 @@ export CONTRAT_RURAL_TEST_DB_PASS="$DB_PASS"
 export CONTRAT_RURAL_DB_CONFIG_PATH="$ROOT/tests-api/config.test.php"
 
 PHP_PID=""
+DOCROOT="$(mktemp -d)"
 
 cleanup() {
     if [[ -n "$PHP_PID" ]] && kill -0 "$PHP_PID" 2>/dev/null; then
+        # Avec PHP_CLI_SERVER_WORKERS, les workers sont des processus enfants :
+        # sans ce pkill, ils survivent et gardent le port (le lancement suivant
+        # servirait alors un docroot supprimé → 404).
+        pkill -P "$PHP_PID" 2>/dev/null || true
         kill "$PHP_PID" 2>/dev/null || true
         wait "$PHP_PID" 2>/dev/null || true
     fi
     if [[ "$SKIP_DB_CONTAINER" != "1" ]]; then
         docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
     fi
+    rm -rf "$DOCROOT"
 }
 trap cleanup EXIT
 
@@ -74,15 +83,15 @@ if [[ "$SKIP_DB_CONTAINER" != "1" ]]; then
         echo "variables CONTRAT_RURAL_TEST_DB_*." >&2
         exit 1
     fi
-    echo "Démarrage d'un conteneur MariaDB de test jetable ($CONTAINER_NAME)..."
+    echo "Démarrage d'un conteneur de test jetable ($CONTAINER_NAME, $DB_IMAGE)..."
     docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
     docker run -d --name "$CONTAINER_NAME" \
-        -e MARIADB_DATABASE="$DB_NAME" \
-        -e MARIADB_USER="$DB_USER" \
-        -e MARIADB_PASSWORD="$DB_PASS" \
-        -e MARIADB_ROOT_PASSWORD="$ROOT_PW" \
+        -e MYSQL_DATABASE="$DB_NAME" -e MARIADB_DATABASE="$DB_NAME" \
+        -e MYSQL_USER="$DB_USER" -e MARIADB_USER="$DB_USER" \
+        -e MYSQL_PASSWORD="$DB_PASS" -e MARIADB_PASSWORD="$DB_PASS" \
+        -e MYSQL_ROOT_PASSWORD="$ROOT_PW" -e MARIADB_ROOT_PASSWORD="$ROOT_PW" \
         -p "${DB_PORT}:3306" \
-        mariadb:11 >/dev/null
+        "$DB_IMAGE" >/dev/null
 fi
 
 wait_for_db
@@ -90,13 +99,19 @@ wait_for_db
 echo "Application du schéma de test..."
 php "$ROOT/tests-api/bootstrap/setup_test_db.php"
 
+echo "Montage du docroot de test ($DOCROOT)..."
+mkdir -p "$DOCROOT/apps/contrat_rural" "$DOCROOT/apps/portail/api/lib"
+# Copie (pas de lien symbolique : __DIR__ résoudrait les liens et sortirait du docroot)
+tar -C "$ROOT" --exclude=.git --exclude=config/db_config.php -cf - . | tar -C "$DOCROOT/apps/contrat_rural" -xf -
+cp "$ROOT/tests-api/stubs/portail/api/lib/auth.php" "$DOCROOT/apps/portail/api/lib/auth.php"
+
 echo "Démarrage de php -S 127.0.0.1:${APP_PORT}..."
-php -S "127.0.0.1:${APP_PORT}" -t "$ROOT" >"$ROOT/tests-api/.server.log" 2>&1 &
+PHP_CLI_SERVER_WORKERS=4 php -S "127.0.0.1:${APP_PORT}" -t "$DOCROOT" >"$ROOT/tests-api/.server.log" 2>&1 &
 PHP_PID=$!
 
 echo "Attente du serveur PHP..."
 for _ in $(seq 1 30); do
-    if curl -sf -o /dev/null -H "X-Token: ANCIEN_TOKEN_RETIRE" "http://127.0.0.1:${APP_PORT}/api/state.php?action=list"; then
+    if curl -sf -o /dev/null -H "X-Test-Compte: 1" "http://127.0.0.1:${APP_PORT}/apps/contrat_rural/api/state.php?action=list"; then
         break
     fi
     sleep 0.5
@@ -104,7 +119,7 @@ done
 
 echo "Exécution de la suite de tests..."
 set +e
-CONTRAT_RURAL_TEST_BASE_URL="http://127.0.0.1:${APP_PORT}" php "$ROOT/tests-api/run.php"
+CONTRAT_RURAL_TEST_BASE_URL="http://127.0.0.1:${APP_PORT}/apps/contrat_rural" php "$ROOT/tests-api/run.php"
 TEST_EXIT=$?
 set -e
 

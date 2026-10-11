@@ -19,17 +19,12 @@ require_once $root . '/lib/ApiClient.php';
 require_once (getenv('CONTRAT_RURAL_DB_CONFIG_PATH') ?: ($root . '/config.test.php'));
 require_once $root . '/lib/helpers.php';
 
-// Valeur identique à SECRET_TOKEN dans api/state.php. Ce token est déjà
-// public (visible en clair dans contrat_rural.html côté client — voir la
-// mémoire de sécurité du projet) : le dupliquer ici n'introduit aucune fuite
-// supplémentaire.
-define('TEST_TOKEN', 'ANCIEN_TOKEN_RETIRE');
+$baseUrl = getenv('CONTRAT_RURAL_TEST_BASE_URL') ?: 'http://127.0.0.1:8098/apps/contrat_rural';
 
-$baseUrl = getenv('CONTRAT_RURAL_TEST_BASE_URL') ?: 'http://127.0.0.1:8098';
-
+// Client connecté (compte 1, jeton CSRF valide) — voir tests-api/stubs/.
 function api(): ApiClient {
     global $baseUrl;
-    return new ApiClient($baseUrl, TEST_TOKEN);
+    return new ApiClient($baseUrl);
 }
 
 $caseFiles = glob($root . '/cases/*.php');

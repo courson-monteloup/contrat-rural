@@ -4,26 +4,35 @@ declare(strict_types=1);
 /**
  * Client HTTP minimaliste pour la suite de tests boîte noire de api/state.php.
  * Ne connaît RIEN de l'implémentation interne : uniquement le contrat HTTP
- * (query string, header X-Token, header X-Base-Rev, header X-State-Rev en retour).
+ * (query string, header X-Base-Rev, header X-State-Rev en retour).
+ * La session portail est simulée par le stub tests-api/stubs/portail/api/lib/auth.php :
+ * $compte = null → requêtes sans session ; $csrf = null → écritures sans jeton.
  */
 final class ApiClient {
     private string $baseUrl;
-    private string $token;
+    private ?string $compte;
+    private ?string $csrf;
 
-    public function __construct(string $baseUrl, string $token) {
+    public function __construct(string $baseUrl, ?string $compte = '1', ?string $csrf = 'csrf-test') {
         $this->baseUrl = rtrim($baseUrl, '/');
-        $this->token = $token;
+        $this->compte = $compte;
+        $this->csrf = $csrf;
     }
 
     public function getState(string $user): array {
         return $this->request('GET', ['user' => $user], null);
     }
 
+    /**
+     * $baseRev : révision sur laquelle on écrit ('' = version à créer, envoyé
+     * « none »). null = révision courante relue juste avant (écriture légitime) ;
+     * pour tester l'absence d'en-tête, passer par rawRequest().
+     */
     public function postState(string $user, string $rawBody, ?string $baseRev = null): array {
-        $headers = [];
-        if ($baseRev !== null) {
-            $headers[] = 'X-Base-Rev: ' . $baseRev;
+        if ($baseRev === null) {
+            $baseRev = $this->getState($user)['headers']['x-state-rev'] ?? '';
         }
+        $headers = ['X-Base-Rev: ' . ($baseRev === '' ? 'none' : $baseRev)];
         return $this->request('POST', ['user' => $user], $rawBody, $headers);
     }
 
@@ -46,7 +55,10 @@ final class ApiClient {
 
     private function request(string $method, array $query, ?string $rawBody, array $extraHeaders = []): array {
         $url = $this->baseUrl . '/api/state.php?' . http_build_query($query);
-        $headers = array_merge(['X-Token: ' . $this->token], $extraHeaders);
+        $headers = [];
+        if ($this->compte !== null) $headers[] = 'X-Test-Compte: ' . $this->compte;
+        if ($this->csrf !== null)   $headers[] = 'X-CSRF-Token: ' . $this->csrf;
+        $headers = array_merge($headers, $extraHeaders);
 
         $responseHeaders = [];
         $ch = curl_init($url);

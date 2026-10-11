@@ -64,9 +64,10 @@ foreach ($names as $i => $origName) {
     if (!in_array($ext, $allowed)) continue;
 
     // Vérification MIME réelle
+    // (pas de finfo_close : libéré automatiquement, et déprécié depuis PHP 8.5 —
+    // l'avertissement affiché corrompait la réponse JSON)
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
     $mime  = finfo_file($finfo, $tmps[$i]);
-    finfo_close($finfo);
     if (!in_array($mime, $validMimes)) continue;
 
     $safeName = $itemId . '_' . $fileType . '_' . substr(md5(uniqid('', true)), 0, 8) . '_'

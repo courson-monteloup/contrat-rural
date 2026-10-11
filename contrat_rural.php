@@ -130,6 +130,11 @@ requireLoginPage();
     .user-row .name { font-weight: 600; color: #1a3a5c; }
     .user-row .meta { font-size: .75rem; color: #6b7280; }
     .app-locked main, .app-locked .tabs-nav, .app-locked .kpi-bar { visibility: hidden; }
+    .sync-banner { position: sticky; top: 0; z-index: 20; background: #fff3cd; border-bottom: 2px solid #e0a800; color: #5c4400; padding: 10px 32px; font-size: .88rem; }
+    .sync-banner.grave { background: #fdecea; border-color: #dc2626; color: #7f1d1d; }
+    .sync-banner a { text-decoration: underline; }
+    .sync-banner button { margin-left: 8px; padding: 3px 10px; border-radius: 5px; border: 1px solid currentColor; background: #fff; color: inherit; cursor: pointer; font-size: .82rem; }
+    .sync-banner[hidden] { display: none; }
     .modal { background: #fff; border-radius: 12px; padding: 26px 30px; max-width: 620px; width: 92%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
     .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
     .modal-title { font-size: 0.95rem; font-weight: 700; color: #1a3a5c; }
@@ -308,6 +313,7 @@ requireLoginPage();
     <a href="documentation-elus.html" target="_blank" class="btn btn-secondary" title="Ouvrir le guide d'utilisation">❓ Aide</a>
   </div>
 </header>
+<div id="sync-banner" class="sync-banner" role="alert" hidden></div>
 
 <main>
   <div class="kpi-bar" id="kpi-bar"></div>
@@ -527,7 +533,8 @@ requireLoginPage();
       <div class="card-header"><span class="card-title">📄 Génération du dossier</span></div>
       <div class="generation-btns">
         <button class="btn btn-primary" onclick="genererDossierPDF()">📄 Générer le dossier PDF</button>
-        <button class="btn btn-green" onclick="genererCourriers()">✉️ Générer les courriers (CCPL + DDFiP)</button>
+        <button class="btn btn-green" onclick="genererCourrier('CCPL')">✉️ Courrier CCPL</button>
+        <button class="btn btn-green" onclick="genererCourrier('DDFiP')">✉️ Courrier DDFiP</button>
         <button class="btn btn-outline" onclick="exporterZIP()">📦 Exporter le dossier complet (ZIP)</button>
       </div>
       <div style="margin-top:12px" class="alert alert-info">
@@ -664,7 +671,7 @@ requireLoginPage();
       <summary>💰 Budget et financement</summary>
       <div class="item-section-body">
         <div class="form-row">
-          <div class="form-group"><label>Coût total HT (€)<span class="required-star">*</span></label><input type="number" id="f-cout" min="0" step="500" oninput="updateSubvPreview()" /></div>
+          <div class="form-group"><label>Coût total HT (€)<span class="required-star">*</span></label><input type="number" id="f-cout" min="0" step="500" oninput="updateSubvPreview();checkEcheancierBalance()" /></div>
           <div class="form-group"><label>Taux TVA (%)</label><input type="number" id="f-taux-tva" min="0" max="100" step="0.5" placeholder="ex : 10" /></div>
         </div>
         <div class="form-row">
@@ -695,7 +702,7 @@ requireLoginPage();
                   <input type="checkbox" id="f-subv-override" onchange="onSubvOverrideChange()" style="margin-right:3px;vertical-align:middle">personnaliser
                 </span>
               </label>
-              <select id="f-annee-subv" data-years disabled style="opacity:0.6"></select>
+              <select id="f-annee-subv" data-years disabled style="opacity:0.6" onchange="updateSubvPreview()"></select>
             </div>
             <div class="form-group"><label>% acompte à notification</label>
               <input type="number" id="f-acompte-pct" min="0" max="100" value="0" step="5" oninput="onAcompteChange()" />
@@ -810,6 +817,7 @@ requireLoginPage();
         </table>
         <button class="btn btn-outline btn-sm" onclick="addEcheancierRow()" style="margin-top:6px">+ Ajouter une phase</button>
         <div id="echeancier-warn" class="echeancier-warn" style="display:none"></div>
+        <p style="font-size:.78rem;color:#666;margin-top:6px">Indicatif (dossier PDF) : le plan de financement impute toute la dépense sur l'<b>année de dépense</b> de l'item. Pour étaler une opération sur deux exercices, créez deux items.</p>
       </div>
     </details>
 
@@ -1057,7 +1065,8 @@ const fmtN = n => typeof n==='number' ? n.toLocaleString("fr-FR",{maximumFractio
 const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const uid = () => 'i'+Math.random().toString(36).slice(2,8);
 const slugify = s => s.replace(/\s+/g,"_").toLowerCase();
-function triggerDownload(url,filename){const a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
+// Révocation différée : révoquer tout de suite peut annuler le téléchargement (Safari).
+function triggerDownload(url,filename){const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 let itemSort={col:null,dir:1};
 function sortCol(col){if(itemSort.col===col)itemSort.dir*=-1;else{itemSort.col=col;itemSort.dir=1;}renderItemsTab();}
 
@@ -1068,56 +1077,361 @@ const API_URL   = 'api/state.php';
 // de fichier) puis renvoyé sur chaque écriture (POST) via X-CSRF-Token.
 let CSRF_TOKEN = null;
 const userParam = () => `?user=${encodeURIComponent(state.ui.userName||'')}`;
-// Verrouillage optimiste : révision du fichier serveur chargé ('' = pas de fichier).
+// Verrouillage optimiste : révision de l'état serveur chargé ('' = version pas
+// encore créée sur le serveur, null = jamais chargé avec succès).
+// Invariant : AUCUNE écriture serveur tant que serverRev===null — sans révision
+// de base, le serveur ne peut pas détecter qu'on écraserait une version plus récente.
 // var (pas let) : exposé sur window pour le test runner.
 var serverRev=null;
 var conflitServeur=false;
+// Des modifications de cet onglet n'ont pas (encore) atteint le serveur.
+// Mémorisé dans localStorage (copie par onglet, voir ecrireCopieNonEnvoyee) pour
+// survivre à un rechargement : loadState propose alors de garder l'une ou l'autre version.
+var nonSynchro=false;
+// null | 'cache' (copie locale affichée, serveur injoignable) | 'usine' (données d'exemple)
+var modeSecours=null;
+let saveChain=Promise.resolve();
+// Journal des envois (voir envoyerAuServeur) : ~13 octets par identifiant, 2 000 ≈ 26 Ko.
+const JOURNAL_MAX=2000;
+let sauvegardesEnCours=0;
 
-async function saveToServer(){
-  if(conflitServeur)return false; // ne plus écraser après un conflit détecté
+// Les sauvegardes sont SÉRIALISÉES : la suivante part avec la révision renvoyée
+// par la précédente. Deux sauvegardes rapprochées (champ modifié puis clic sur
+// « Sauvegarder ») ne déclenchent donc plus de faux conflit 409.
+function saveToServer(){
+  sauvegardesEnCours++;
+  const p=saveChain.then(()=>envoyerAuServeur(false));
+  saveChain=p.catch(()=>false).finally(()=>{sauvegardesEnCours--;});
+  return p;
+}
+
+async function envoyerAuServeur(retenteCsrf){
+  if(conflitServeur){marquerNonSynchro('conflit');return false;}
+  if(serverRev===null){marquerNonSynchro(modeSecours==='usine'?'usine':'chargement');return false;}
   try{
     // userName n'est pas sérialisé sur le serveur (identité client uniquement)
     const {userName:_ignore, ...uiSansUser}=state.ui||{};
-    const data={...state,ui:uiSansUser,lastModified:new Date().toISOString().slice(0,10)};
-    const headers={'Content-Type':'application/json','X-CSRF-Token':CSRF_TOKEN};
-    if(serverRev!==null)headers['X-Base-Rev']=serverRev;
+    // Chaque envoi porte un identifiant, ajouté au journal des JOURNAL_MAX derniers envois
+    // stocké DANS l'état : une copie locale dont l'identifiant figure dans la version
+    // serveur est arrivée (même si l'onglet a été fermé avant la réponse).
+    const envoiId=Math.random().toString(36).slice(2,12);
+    const journal=[...(state.journalEnvois||[]),envoiId].slice(-JOURNAL_MAX);
+    const data={...state,ui:uiSansUser,journalEnvois:journal,lastModified:new Date().toISOString().slice(0,10)};
+    if(modeSecours!=='usine')ecrireCopieNonEnvoyee('envoi',envoiId);
+    // 'none' plutôt qu'une valeur vide : un en-tête vide peut être supprimé en route.
+    const headers={'Content-Type':'application/json','X-CSRF-Token':CSRF_TOKEN,'X-Base-Rev':serverRev===''?'none':serverRev};
+    if(remplacementChoisi)headers['X-Remplace-Version']='1';
     const resp=await fetch(API_URL+userParam(),{method:'POST',headers,credentials:'include',body:JSON.stringify(data)});
     if(resp.status===409){
       conflitServeur=true;
-      alert("⚠ Conflit de sauvegarde : ce dossier a été modifié depuis un autre onglet ou appareil.\n\nVos modifications ne sont plus envoyées au serveur pour ne pas écraser l'autre version.\nRechargez la page pour repartir de la dernière version enregistrée.");
+      marquerNonSynchro('conflit');
+      alert("⚠ Conflit de sauvegarde : ce dossier a été modifié depuis un autre onglet ou appareil.\n\nVos modifications ne sont plus envoyées au serveur pour ne pas écraser l'autre version. Elles restent enregistrées sur cet ordinateur.\nRechargez la page : vous pourrez choisir la version à garder, l'autre sera conservée en copie de secours.");
       return false;
     }
-    if(!resp.ok){const e=await resp.json().catch(()=>({}));console.warn('Sauvegarde serveur échouée:',e.error||resp.status);return false;}
+    // Jeton CSRF périmé (reconnexion dans un autre onglet) : on le rafraîchit une fois
+    if(resp.status===403 && !retenteCsrf && await rafraichirSession())return envoyerAuServeur(true);
+    if(!resp.ok){
+      const e=await resp.json().catch(()=>({}));
+      console.warn('Sauvegarde serveur échouée:',e.error||resp.status);
+      marquerNonSynchro(resp.status===401||resp.status===403?'session':'serveur');
+      return false;
+    }
     const j=await resp.json().catch(()=>({}));
     if(j&&j.rev!==undefined)serverRev=j.rev;
+    state.journalEnvois=journal;
+    remplacementChoisi=false;
+    marquerSynchro();
     return true;
-  }catch(err){console.warn('Serveur hors-ligne:',err.message);return false;}
+  }catch(err){console.warn('Serveur hors-ligne:',err.message);marquerNonSynchro('reseau');return false;}
 }
 
-// Retourne {ok:true,data} (data=null si le fichier n'existe pas encore)
-// ou {ok:false,data:null} si le serveur est injoignable / en erreur.
+// Recharge l'identité portail (nouveau jeton CSRF après reconnexion).
+async function rafraichirSession(){
+  try{
+    const r=await fetch('/apps/portail/api/portail.php?action=me',{credentials:'include'});
+    if(!r.ok)return false;
+    const me=await r.json();
+    if(!me||!me.compte)return false;
+    CSRF_TOKEN=me.csrf_token;
+    return true;
+  }catch(e){return false;}
+}
+
+// Retourne {ok:true,data} (data=null si la version n'existe pas encore)
+// ou {ok:false,data:null} si le serveur est injoignable / en erreur
+// ({ok:false,collision:true} si le nom ne diffère d'une version existante que par la casse/les accents).
 // La distinction est essentielle : "pas de fichier" ≠ "erreur transitoire".
 async function loadFromServer(user){
   const u=(user!==undefined)?user:(state.ui.userName||'');
   try{
     const resp=await fetch(API_URL+`?user=${encodeURIComponent(u)}`,{credentials:'include'});
-    if(!resp.ok)return{ok:false,data:null};
-    if(resp.headers&&resp.headers.get){const r=resp.headers.get('X-State-Rev');if(r!==null)serverRev=r;}
-    return{ok:true,data:await resp.json()};
+    if(!resp.ok){
+      const e=await resp.json().catch(()=>({}));
+      return{ok:false,data:null,collision:e&&e.error==='NameCollision',existant:e&&e.existing};
+    }
+    const data=await resp.json();
+    const r=(resp.headers&&resp.headers.get)?resp.headers.get('X-State-Rev'):null;
+    const maj=(resp.headers&&resp.headers.get)?resp.headers.get('X-State-Updated'):null;
+    // Version inexistante : révision de base '' (création). Sinon, la révision est obligatoire.
+    serverRev=(r!==null&&r!==undefined)?r:(data===null?'':null);
+    return{ok:true,data,majServeur:maj||null};
   }catch(err){console.warn('Serveur hors-ligne:',err.message);return{ok:false,data:null};}
 }
 
 /* ---- Persistance localStorage ---- */
 // Clé PAR UTILISATEUR : la clé globale historique ("contrat_rural_state")
 // faisait fuiter les données d'un élu vers l'autre sur un même navigateur.
+// Cette copie est un simple CACHE, partagé par les onglets : elle n'est jamais
+// utilisée pour décider qu'une saisie n'a pas été envoyée (voir copies non envoyées).
 const stateStorageKey=()=>"contrat_rural_state:"+(state.ui.userName||"");
 function saveLocal(){
+  // Données d'exemple affichées faute de serveur : on n'en fait pas une copie locale,
+  // qui pourrait plus tard concurrencer la vraie version.
+  if(modeSecours==='usine')return;
   try{localStorage.setItem(stateStorageKey(),JSON.stringify(state));}
   catch(err){console.error("Erreur sauvegarde locale:",err);}
 }
 function saveState(){
   saveLocal();
+  // Écriture préalable : la copie « non envoyée » de CET onglet existe avant même
+  // l'envoi (onglet fermé, plantage, session expirée pendant l'envoi : rien n'est perdu).
+  if(modeSecours!=='usine'&&!ecrireCopieNonEnvoyee(nonSynchro?'attente':'envoi'))afficherBandeauSynchro('quota');
   saveToServer();
+}
+
+/* ---- Copies non envoyées (une par onglet) ----
+   contrat_rural_unsynced:<version>:<onglet> = {state, depuis, maj, raison}.
+   Une par onglet : avec une seule copie partagée, un autre onglet ouvert sur la
+   même version l'écrasait ou l'effaçait (revue du 11/10/2026). Supprimée par
+   l'onglet qui l'a écrite quand le serveur a confirmé ; sinon proposée au
+   prochain chargement de la version. */
+const ONGLET_ID=Math.random().toString(36).slice(2,10);
+const prefixeNonEnvoye=u=>"contrat_rural_unsynced:"+(u!==undefined?u:(state.ui.userName||""))+":";
+const cleNonEnvoye=()=>prefixeNonEnvoye()+ONGLET_ID;
+// Le prochain envoi remplace délibérément la version serveur (choix de l'élu,
+// import) : le serveur épingle alors la version écrasée (jamais purgée).
+var remplacementChoisi=false;
+
+function ecrireCopieNonEnvoyee(raison,envoiId){
+  try{
+    const prev=JSON.parse(localStorage.getItem(cleNonEnvoye())||'null');
+    const maintenant=new Date().toISOString();
+    const val=JSON.stringify({depuis:(prev&&prev.depuis)||maintenant,maj:maintenant,raison,envoiId:envoiId||null,state});
+    try{localStorage.setItem(cleNonEnvoye(),val);}
+    catch(e){liberePlaceLocale();localStorage.setItem(cleNonEnvoye(),val);}
+    return true;
+  }catch(e){console.error("Copie locale non envoyée impossible:",e);return false;}
+}
+function marquerNonSynchro(raison){
+  if(modeSecours==='usine'){afficherBandeauSynchro(raison);return;}
+  nonSynchro=true;
+  afficherBandeauSynchro(ecrireCopieNonEnvoyee(raison)?raison:'quota');
+}
+function marquerSynchro(){
+  nonSynchro=false;
+  try{localStorage.removeItem(cleNonEnvoye());}catch(e){}
+  afficherBandeauSynchro(null);
+}
+// Toutes les copies non envoyées de la version (tous onglets), la plus récente d'abord.
+function lireCopiesNonEnvoyees(u){
+  const prefixe=prefixeNonEnvoye(u),out=[];
+  try{
+    for(let k=0;k<localStorage.length;k++){
+      const cle=localStorage.key(k);
+      if(!cle||!cle.startsWith(prefixe))continue;
+      try{const c=JSON.parse(localStorage.getItem(cle));if(c&&c.state&&c.state.items)out.push({...c,cle});}catch(e){}
+    }
+  }catch(e){}
+  return out.sort((a,b)=>String(b.maj).localeCompare(String(a.maj)));
+}
+// Même contenu métier (hors ui, identité et date de modification) ?
+function memeContenu(a,b){
+  const canon=x=>JSON.stringify(['commune','contrats','parametres','items','categories','emprunts','virement_fonctionnement'].map(k=>x?x[k]??null:null));
+  try{return canon(a)===canon(b);}catch(e){return false;}
+}
+// Conserve les copies qu'on s'apprête à abandonner : dans ce navigateur (5 dernières
+// par version) ET en fichier téléchargé (la plus récente : un seul téléchargement,
+// les navigateurs bloquent les téléchargements multiples).
+// Clé : contrat_rural_secours:<version>:<horodatage ISO>:<aléa> (pas de « : » dans un nom de version).
+const horodatageSecours=cle=>cle.split(':')[2]||'';
+function liberePlaceLocale(){
+  // 1) les caches des AUTRES versions (simples caches, ils ne font pas foi)
+  try{
+    const caches=[];for(let k=0;k<localStorage.length;k++){const c=localStorage.key(k);if(c&&c.startsWith("contrat_rural_state:")&&c!==stateStorageKey())caches.push(c);}
+    caches.forEach(c=>localStorage.removeItem(c));
+    if(caches.length)return;
+  }catch(e){}
+  // 2) sinon, les copies de secours les plus ANCIENNES (ordre chronologique, toutes versions)
+  try{
+    const sec=[];for(let k=0;k<localStorage.length;k++){const c=localStorage.key(k);if(c&&c.startsWith("contrat_rural_secours:"))sec.push(c);}
+    sec.sort((a,b)=>horodatageSecours(a).localeCompare(horodatageSecours(b)));
+    sec.slice(0,Math.max(1,sec.length-2)).forEach(c=>localStorage.removeItem(c));
+  }catch(e){}
+}
+function sauvegarderCopiesSecours(etats){
+  if(!etats||!etats.length)return;
+  const prefixe="contrat_rural_secours:"+(state.ui.userName||"")+":";
+  let dernierJson=null,dernierHoro=null;
+  etats.forEach(etat=>{
+    const horo=new Date().toISOString().replace(/[:.]/g,'-').slice(0,23);
+    const json=JSON.stringify({...etat,copieSecours:horo});
+    const cle=prefixe+horo+":"+Math.random().toString(36).slice(2,6);
+    try{localStorage.setItem(cle,json);}
+    catch(e){liberePlaceLocale();try{localStorage.setItem(cle,json);}catch(e2){console.error("Copie de secours locale impossible:",e2);}}
+    if(!dernierJson){dernierJson=json;dernierHoro=horo;}
+  });
+  try{
+    const miennes=[];for(let k=0;k<localStorage.length;k++){const c=localStorage.key(k);if(c&&c.startsWith(prefixe))miennes.push(c);}
+    miennes.sort((a,b)=>horodatageSecours(a).localeCompare(horodatageSecours(b)));
+    miennes.slice(0,Math.max(0,miennes.length-5)).forEach(c=>localStorage.removeItem(c));
+  }catch(e){}
+  try{triggerDownload(URL.createObjectURL(new Blob([dernierJson],{type:"application/json"})),`contrat_rural_secours_${slugify(state.ui.userName||'partage')}_${dernierHoro}.json`);}catch(e){}
+}
+function sauvegarderCopieSecours(etat){sauvegarderCopiesSecours([etat]);}
+const fmtDateHeure=d=>{try{return new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return '?';}};
+
+// Applique la version serveur chargée, SAUF si ce navigateur détient des
+// modifications jamais confirmées par le serveur pour cette version : on demande
+// alors laquelle garder. Rien n'est perdu : la version locale écartée est copiée
+// (navigateur + fichier), la version serveur écartée est épinglée sur le serveur.
+// Retourne 'local' si une version locale a été gardée (à renvoyer au serveur).
+function integrerVersionServeur(data,majServeur){
+  const dataValide=!!(data&&data.items&&data.parametres);
+  const maintenant=Date.now();
+  const journalServeur=dataValide&&Array.isArray(data.journalEnvois)?data.journalEnvois:[];
+  let dataMigree=null;
+  try{if(dataValide)dataMigree=migrateState(JSON.parse(JSON.stringify(data)));}catch(e){}
+  let copies=lireCopiesNonEnvoyees().filter(c=>{
+    // Déjà arrivée sur le serveur (onglet fermé avant la réponse) : son envoi figure
+    // dans le journal de la version serveur, ou le contenu est identique.
+    if(dataValide&&((c.envoiId&&journalServeur.includes(c.envoiId))||memeContenu(c.state,data)||(dataMigree&&memeContenu(c.state,dataMigree)))){
+      if(c.cle!==cleNonEnvoye()){try{localStorage.removeItem(c.cle);}catch(e){}}
+      return false;
+    }
+    // Envoi en cours dans un AUTRE onglet ouvert : pas une saisie perdue.
+    if(c.cle!==cleNonEnvoye()&&c.raison==='envoi'&&maintenant-Date.parse(c.maj)<30000)return false;
+    return true;
+  });
+  // Retire les copies traitées — sauf celle de CET onglet, réécrite juste avant si on la garde
+  const consommer=()=>copies.forEach(c=>{if(c.cle!==cleNonEnvoye()){try{localStorage.removeItem(c.cle);}catch(e){}}});
+  if(!copies.length){
+    if(dataValide)applyMigrated(migrateState(data));
+    return 'serveur';
+  }
+  const [recente,...autres]=copies;
+  if(!dataValide){
+    // Version absente du serveur : la copie locale la plus récente est la seule source.
+    applyMigrated(migrateState(recente.state));
+    sauvegarderCopiesSecours(autres.map(c=>c.state));
+    ecrireCopieNonEnvoyee('attente');consommer();
+    return 'local';
+  }
+  const garderLocal=confirm(
+    `⚠ Des modifications faites sur cet ordinateur n'ont pas été enregistrées sur le serveur `+
+    `(version « ${state.ui.userName||'Partagé'} »${copies.length>1?`, ${copies.length} copies dans des onglets différents`:""}).\n\n`+
+    `• Cet ordinateur : ${recente.state.items.length} opération(s), modifié le ${fmtDateHeure(recente.maj)}\n`+
+    `• Serveur : ${data.items.length} opération(s), enregistré le ${majServeur?fmtDateHeure(majServeur):(data.lastModified||'?')}\n\n`+
+    `OK : garder la version de CET ORDINATEUR et l'envoyer au serveur (la version serveur actuelle est conservée sans limite de durée dans l'historique du serveur).\n`+
+    `Annuler : reprendre la version du SERVEUR (celle de cet ordinateur est téléchargée en fichier de secours, réimportable avec 📂 Charger).`);
+  if(garderLocal){
+    applyMigrated(migrateState(recente.state));
+    sauvegarderCopiesSecours(autres.map(c=>c.state));
+    remplacementChoisi=true;
+    ecrireCopieNonEnvoyee('attente');consommer();
+    return 'local';
+  }
+  sauvegarderCopiesSecours(copies.map(c=>c.state));
+  consommer();
+  remplacementChoisi=false;
+  try{localStorage.removeItem(cleNonEnvoye());}catch(e){}
+  applyMigrated(migrateState(data));
+  return 'serveur';
+}
+
+// Nom de version qui ne diffère d'une version serveur que par la casse/les accents
+// (créé avec l'ancien code) : on bascule sur le nom exact du serveur en emportant
+// le cache et les copies non envoyées de ce navigateur.
+function renommerVersionLocale(ancien,nouveau){
+  try{
+    const cacheAncien=localStorage.getItem("contrat_rural_state:"+ancien);
+    if(cacheAncien!==null&&localStorage.getItem("contrat_rural_state:"+nouveau)===null)localStorage.setItem("contrat_rural_state:"+nouveau,cacheAncien);
+    lireCopiesNonEnvoyees(ancien).forEach(c=>{
+      localStorage.setItem(prefixeNonEnvoye(nouveau)+c.cle.slice(prefixeNonEnvoye(ancien).length),localStorage.getItem(c.cle));
+      localStorage.removeItem(c.cle);
+    });
+    localStorage.setItem("contrat_rural_user",nouveau);
+  }catch(e){console.error("Renommage local impossible:",e);}
+  state.ui.userName=nouveau;
+  if(typeof updateUserSelectorLabel==='function')updateUserSelectorLabel();
+}
+async function chargerVersionActive(){
+  let server=await loadFromServer();
+  if(server&&!server.ok&&server.collision&&server.existant){
+    renommerVersionLocale(state.ui.userName||'',server.existant);
+    server=await loadFromServer();
+  }
+  return server;
+}
+
+/* ---- Bandeau d'état de la sauvegarde ---- */
+function afficherBandeauSynchro(raison){
+  const el=document.getElementById("sync-banner");
+  if(!el)return;
+  if(!raison){el.hidden=true;el.innerHTML='';return;}
+  const portail=`<a href="/apps/index.html" target="_blank" rel="noopener">ouvrir le portail dans un nouvel onglet</a>`;
+  const msgs={
+    session:`<strong>Session expirée :</strong> vos dernières modifications sont gardées sur cet ordinateur mais <strong>pas sur le serveur</strong>. Reconnectez-vous (${portail}) puis revenez ici : l'envoi reprendra tout seul. Ne fermez pas cet onglet.`,
+    serveur:`<strong>Serveur en erreur :</strong> modifications gardées sur cet ordinateur, nouvel essai automatique. <button type="button" onclick="reprendreSynchro()">Réessayer maintenant</button>`,
+    reseau:`<strong>Serveur injoignable :</strong> modifications gardées sur cet ordinateur, nouvel essai automatique. <button type="button" onclick="reprendreSynchro()">Réessayer maintenant</button>`,
+    conflit:`<strong>Conflit :</strong> cette version a été modifiée ailleurs. Vos modifications sont gardées sur cet ordinateur. <button type="button" onclick="location.reload()">Recharger et choisir la version à garder</button>`,
+    chargement:`<strong>Chargement impossible :</strong> la copie de cet ordinateur est affichée. Vos modifications y sont gardées et seront envoyées dès que le serveur répondra. <button type="button" onclick="reprendreSynchro()">Réessayer</button>`,
+    usine:`<strong>Serveur injoignable :</strong> des <strong>données d'exemple</strong> sont affichées et rien n'est enregistré. <button type="button" onclick="reprendreSynchro()">Réessayer</button>`,
+    quota:`<strong>Stockage du navigateur plein :</strong> vos dernières modifications ne peuvent pas être gardées sur cet ordinateur. Cliquez sur <strong>💾 Exporter</strong> avant de fermer cet onglet.`
+  };
+  el.innerHTML=msgs[raison]||msgs.serveur;
+  el.className='sync-banner '+(raison==='usine'||raison==='conflit'||raison==='session'||raison==='quota'?'grave':'');
+  el.hidden=false;
+}
+
+// Reprise : rechargement si le premier chargement a échoué, sinon renvoi de l'état.
+// Une seule reprise à la fois, et jamais pendant un chargement (démarrage ou
+// changement de version) : deux reprises simultanées affichaient deux dialogues.
+var chargementEnCours=true;   // levé à la fin de loadState
+let repriseEnCours=null;
+function reprendreSynchro(){
+  if(chargementEnCours||conflitServeur)return Promise.resolve();
+  if(repriseEnCours)return repriseEnCours;
+  repriseEnCours=(async()=>{
+    if(serverRev===null){
+      const server=await chargerVersionActive();
+      if(!server||!server.ok){afficherBandeauSynchro(modeSecours==='usine'?'usine':'chargement');return;}
+      const etaitUsine=modeSecours==='usine';
+      modeSecours=null;
+      if(etaitUsine){
+        if(server.data&&server.data.items&&server.data.parametres)applyMigrated(migrateState(server.data));
+        saveLocal();marquerSynchro();renderAll();
+        return;
+      }
+      const choix=integrerVersionServeur(server.data,server.majServeur);
+      renderAll();saveLocal();
+      if(choix==='local'){nonSynchro=true;await saveToServer();}
+      else marquerSynchro();
+      return;
+    }
+    if(!nonSynchro)return;
+    await rafraichirSession();
+    await saveToServer();
+  })().finally(()=>{repriseEnCours=null;});
+  return repriseEnCours;
+}
+// Nouvel essai automatique : retour sur l'onglet, retour du réseau, toutes les minutes.
+if(!window.location.hash.includes('test')){
+  window.addEventListener('focus',()=>{if(nonSynchro||serverRev===null)reprendreSynchro();});
+  window.addEventListener('online',()=>{if(nonSynchro||serverRev===null)reprendreSynchro();});
+  setInterval(()=>{if(nonSynchro||(serverRev===null&&modeSecours))reprendreSynchro();},60000);
+  window.addEventListener('beforeunload',e=>{
+    if(nonSynchro||sauvegardesEnCours>0){e.preventDefault();e.returnValue='';}
+  });
 }
 
 function migrateItems(items){
@@ -1159,7 +1473,9 @@ function migrateState(loaded){
     if(!c.engagements)c.engagements={...(loaded.parametres?.engagements||{})};
   });
   // 3. Migrer items (ancien format + enrichissement v3)
-  loaded.items=migrateItems(loaded.items).map(it=>({...DEFAULT_ITEM_FIELDS,...it}));
+  // Copie profonde : un spread simple partageait les tableaux photos/devis de
+  // DEFAULT_ITEM_FIELDS entre items (une pièce poussée sur un item apparaissait sur tous).
+  loaded.items=migrateItems(loaded.items).map(it=>({...JSON.parse(JSON.stringify(DEFAULT_ITEM_FIELDS)),...it}));
   // 3.5 Split pieces_jointes into photos and devis (backward compatibility)
   loaded.items.forEach(it => {
     if (it.pieces_jointes?.length > 0) {
@@ -1204,7 +1520,23 @@ function migrateState(loaded){
       if(!c.numero_deliberation_cor && loaded.commune?.numero_deliberation_cor)c.numero_deliberation_cor=loaded.commune.numero_deliberation_cor;
     });
   }
-  // 7. Catégories
+  // 7. Identifiants et couleurs : insérés tels quels dans des attributs onclick/style.
+  //    Sûrs quand ils viennent de l'interface (uid(), <input type=color>), pas d'un JSON
+  //    importé ou écrit via l'API → format imposé, sinon régénéré.
+  const idOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(v);
+  const couleurOk=v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(v);
+  const remapContrat={};
+  loaded.contrats.forEach(c=>{
+    if(!idOk(c.id)){const n='c'+uid().slice(1);remapContrat[c.id]=n;c.id=n;}
+    if(!couleurOk(c.couleur))c.couleur="#2e7d32";
+  });
+  loaded.items.forEach(it=>{
+    if(!idOk(it.id))it.id=uid();
+    if(it.contrat_id!=null&&remapContrat[it.contrat_id]!==undefined)it.contrat_id=remapContrat[it.contrat_id];
+  });
+  (loaded.emprunts||[]).forEach(e=>{if(!idOk(e.id))e.id='e'+uid().slice(1);});
+  if(loaded.ui&&remapContrat[loaded.ui.dossierContratId]!==undefined)loaded.ui.dossierContratId=remapContrat[loaded.ui.dossierContratId];
+  // 8. Catégories
   if(!loaded.categories||!loaded.categories.length){
     const fromItems=[...new Set((loaded.items||[]).map(i=>i.categorie).filter(Boolean))];
     loaded.categories=[...new Set([...INIT_CATEGORIES,...fromItems])];
@@ -1220,6 +1552,7 @@ function applyMigrated(migrated){
   if(migrated.categories?.length)state.categories=migrated.categories;
   state.emprunts=migrated.emprunts||[];
   state.virement_fonctionnement=migrated.virement_fonctionnement||state.virement_fonctionnement;
+  state.journalEnvois=Array.isArray(migrated.journalEnvois)?migrated.journalEnvois.slice(-JOURNAL_MAX):[];
   if(migrated.ui){
     // userName est une identité client (localStorage), JAMAIS chargée depuis le fichier serveur
     const {userName:_ignore, ...uiSansUser}=migrated.ui;
@@ -1228,29 +1561,49 @@ function applyMigrated(migrated){
 }
 
 async function loadState(){
-  // 0. Restaurer le userName depuis localStorage AVANT de contacter le serveur
-  //    (sinon loadFromServer interroge ?user= et récupère le state partagé par défaut)
+  chargementEnCours=true;
   try{
-    const savedUser=localStorage.getItem("contrat_rural_user");
-    if(savedUser!==null)state.ui.userName=savedUser;
-  }catch(e){}
-  // 1. Essayer le serveur en priorité
-  const server=await loadFromServer();
-  if(server && server.ok && server.data && server.data.items && server.data.parametres){
-    applyMigrated(migrateState(server.data));
+    // 0. Restaurer le userName depuis localStorage AVANT de contacter le serveur
+    //    (sinon loadFromServer interroge ?user= et récupère le state partagé par défaut)
     try{
-      saveLocal();
-      // Purge de l'ancienne clé globale : partagée entre élus, elle pouvait
-      // faire charger les données d'un autre utilisateur. Jamais relue.
-      localStorage.removeItem("contrat_rural_state");
+      const savedUser=localStorage.getItem("contrat_rural_user");
+      if(savedUser!==null)state.ui.userName=savedUser;
     }catch(e){}
-    return;
-  }
-  // 2. Fallback : cache local DE CET UTILISATEUR uniquement
-  const saved=localStorage.getItem(stateStorageKey());
-  if(saved){
-    try{applyMigrated(migrateState(JSON.parse(saved)));}
-    catch(err){console.warn("Erreur chargement local:",err);}
+    modeSecours=null;
+    // 1. Essayer le serveur en priorité (nom en collision → nom exact du serveur)
+    const server=await chargerVersionActive();
+    if(server && server.ok){
+      const existe=!!(server.data&&server.data.items&&server.data.parametres);
+      // Modifications jamais confirmées par le serveur ? → choix explicite, rien n'est écrasé en silence.
+      const choix=integrerVersionServeur(server.data,server.majServeur);
+      if(!existe&&choix!=='local'){
+        // Version pas encore créée sur le serveur : on repart du cache de cette version
+        const saved=localStorage.getItem(stateStorageKey());
+        if(saved){try{applyMigrated(migrateState(JSON.parse(saved)));}catch(err){console.warn("Erreur chargement local:",err);}}
+      }
+      try{
+        saveLocal();
+        // Purge de l'ancienne clé globale : partagée entre élus, elle pouvait
+        // faire charger les données d'un autre utilisateur. Jamais relue.
+        localStorage.removeItem("contrat_rural_state");
+      }catch(e){}
+      if(choix==='local'){nonSynchro=true;saveToServer();}
+      else marquerSynchro();
+      return;
+    }
+    // 2. Serveur injoignable : serverRev reste null → aucune écriture serveur
+    //    tant qu'un chargement n'a pas réussi (voir reprendreSynchro).
+    //    Une copie non envoyée de ce navigateur prime sur le simple cache.
+    const copies=lireCopiesNonEnvoyees();
+    const saved=localStorage.getItem(stateStorageKey());
+    try{
+      if(copies.length)applyMigrated(migrateState(copies[0].state));
+      else if(saved)applyMigrated(migrateState(JSON.parse(saved)));
+    }catch(err){console.warn("Erreur chargement local:",err);}
+    modeSecours=(copies.length||saved)?'cache':'usine';
+    afficherBandeauSynchro(modeSecours==='usine'?'usine':'chargement');
+  }finally{
+    chargementEnCours=false;
   }
 }
 
@@ -1315,28 +1668,50 @@ function closeUserPicker(){
 }
 
 async function selectUserFromPicker(name){
+  // Pas de reprise automatique pendant un changement de version (et inversement)
+  if(repriseEnCours)await repriseEnCours;
+  chargementEnCours=true;
+  try{await changerDeVersion(name);}
+  finally{chargementEnCours=false;}
+}
+async function changerDeVersion(name){
   const clean=sanitizeUserName(name);
   if(!clean){alert("Nom de version invalide.");return;}
+  // Les sauvegardes encore en file partent AVANT de changer de version (sinon
+  // elles enverraient l'état de la version suivante).
+  await saveChain;
+  if(nonSynchro && state.ui.userName!==clean){
+    alert(`Les dernières modifications de la version « ${state.ui.userName||'Partagé'} » ne sont pas sur le serveur.\nElles restent sur cet ordinateur : à la prochaine ouverture de cette version, vous pourrez les récupérer.`);
+  }
   // Charge le fichier de la version cible AVANT de basculer : en cas d'erreur
   // serveur on annule, sinon on risquerait d'écraser cette version avec les
   // données de la version précédemment active.
+  const revAvant=serverRev;
   const server=await loadFromServer(clean);
   if(!server||!server.ok){
-    alert("Serveur injoignable — changement de version annulé pour ne pas risquer d'écraser des données. Réessayez.");
+    serverRev=revAvant;
+    if(server&&server.collision){
+      alert(`Une version « ${server.existant||'?'} » existe déjà et ne diffère de « ${clean} » que par les majuscules ou les accents.\nOuvrez-la depuis la liste, ou choisissez un autre nom.`);
+    }else{
+      alert("Serveur injoignable — changement de version annulé pour ne pas risquer d'écraser des données. Réessayez.");
+    }
     return;
   }
   state.ui.userName=clean;
   conflitServeur=false; // nouveau fichier chargé → un conflit précédent n'a plus de sens
+  modeSecours=null;
+  nonSynchro=false;
   try{localStorage.setItem("contrat_rural_user",clean);}catch(e){}
-  if(server.data&&server.data.items&&server.data.parametres){
-    applyMigrated(migrateState(server.data));
-  }
-  // Sinon : fichier réellement inexistant → nouvel utilisateur, on garde le state courant
+  // Version existante : on l'applique (sauf modifications locales non envoyées → choix).
+  // Version inexistante : nouvelle version, on garde le state courant (ou sa copie locale non envoyée).
+  const choix=integrerVersionServeur(server.data,server.majServeur);
   document.getElementById("modal-user-picker").classList.remove("open");
   document.body.classList.remove("app-locked");
   updateUserSelectorLabel();
   renderAll();
-  // Sauvegarde immédiate (serveur + cache local du nouvel utilisateur)
+  afficherBandeauSynchro(null);
+  // Sauvegarde immédiate (serveur + cache local de la version choisie)
+  if(choix==='local')nonSynchro=true;
   saveState();
 }
 
@@ -1345,9 +1720,18 @@ async function createNewUser(){
   const raw=input.value;
   const clean=sanitizeUserName(raw);
   if(!clean){alert("Veuillez saisir un nom de version valide (lettres, chiffres, tirets).");return;}
-  // Vérifie si déjà existant
+  // Vérifie si déjà existant — le serveur (MySQL, collation utf8mb4_unicode_ci) ne
+  // distingue ni la casse ni les accents : « Budget » et « budget » seraient la même version.
   const users=await fetchUserList();
-  if(users.some(u=>u.user===clean)){
+  const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  const existant=users.find(u=>norm(u.user)===norm(clean));
+  if(existant&&existant.user!==clean){
+    if(!confirm(`Une version « ${existant.user} » existe déjà (le serveur ne distingue pas majuscules et accents). L'ouvrir ?`))return;
+    input.value='';
+    await selectUserFromPicker(existant.user);
+    return;
+  }
+  if(existant){
     if(!confirm(`La version "${clean}" existe déjà. L'ouvrir ?`))return;
   }
   input.value='';
@@ -1360,7 +1744,7 @@ async function manualSave(){
   const orig=btn.textContent;
   btn.textContent="💾 Sauvegarde…";btn.style.background="#1565c0";
   const ok=await saveToServer();
-  btn.textContent=ok?"✓ Sauvegardé":"⚠ Local seulement";
+  btn.textContent=ok?"✓ Sauvegardé":"⚠ Pas sur le serveur";
   btn.style.background=ok?"#2e7d32":"#e65100";
   setTimeout(()=>{btn.textContent=orig;btn.style.background="";},3000);
 }
@@ -1411,17 +1795,21 @@ function subvItem(item){
 }
 
 // Versements de la subvention d'un item : acompte (si %) + solde, avec leur année d'encaissement.
-// Source unique pour calcPlan() ET calcCompo() — les deux vues ne peuvent pas diverger.
+// Utilisé par calcPlan() ; calcCompo() compte la subvention entière (subvItem), et
+// Σ subvVersements = subvItem dès que l'année du solde est dans le plan.
 // Renvoie [{annee, montant}] ; seules les années dans ANNEES sont retenues.
 function subvVersements(item){
   if(!item.contrat_id||item.actif===false)return [];
   const sv=subvItem(item);if(sv<=0)return [];
   const out=[];
   const acompte=sv*(item.acompte_pct||0)/100;
-  const solde=sv-acompte;
-  if(acompte>0&&item.annee_acompte){
+  let solde=sv-acompte;
+  if(acompte>0){
     const aa=parseInt(item.annee_acompte);
+    // Acompte sans année valide (import, anciennes données) : versé avec le solde
+    // plutôt que de disparaître du plan.
     if(ANNEES.includes(aa))out.push({annee:aa,montant:acompte});
+    else solde+=acompte;
   }
   let as=parseInt(item.annee_subvention_cor);
   // Anciennes données sans annee_subvention_cor : défaut N+1 (plafonné à la dernière année)
@@ -1625,7 +2013,7 @@ function renderKPIs(){
   html+=`<div class="kpi-compact-row">
     <div class="kpi-card blue"><div class="kpi-label">Total assiette CoR</div><div class="kpi-value">${fmt(Math.round(cor.total.assiette))}</div><div class="kpi-sub">tous contrats</div></div>
     <div class="kpi-card green"><div class="kpi-label">Total subventions</div><div class="kpi-value">${fmt(cor.total.subvention)}</div><div class="kpi-sub">Région 40% + Dépt 30%</div></div>
-    <div class="kpi-card orange"><div class="kpi-label">Reste à charge</div><div class="kpi-value">${fmt(Math.round(cor.total.reste))}</div><div class="kpi-sub">total commune</div></div>
+    <div class="kpi-card orange"><div class="kpi-label">Reste à charge</div><div class="kpi-value">${fmt(Math.round(cor.total.reste))}</div><div class="kpi-sub">items CoR, HT</div></div>
     <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">${fctvaHorsPlan>0?`⚠ dont ${fmt(fctvaHorsPlan)} au-delà de ${ANNEES[ANNEES.length-1]} (hors plan)`:"16,404 % de la dépense TTC"}</div></div>
   </div>`;
   document.getElementById("kpi-bar").innerHTML=html;
@@ -1739,7 +2127,7 @@ function renderContratsTab(){
 
   state.contrats.forEach(c=>{
     const pc=cor.parContrat[c.id]||{assiette:0};
-    const fill=c.plafond>0?Math.min(pc.assiette/c.plafond*100,100).toFixed(0):0;
+    const fill=c.plafond>0?(pc.assiette/c.plafond*100).toFixed(0):0;
     const leftPct=(c.annee_debut-first)/n*100;
     const widthPct=(c.annee_fin-c.annee_debut+1)/n*100;
     tlHtml+=`<div class="timeline-row">
@@ -1752,8 +2140,10 @@ function renderContratsTab(){
   // Cartes détaillées
   let cardsHtml=state.contrats.map(c=>{
     const pc=cor.parContrat[c.id]||{assiette:0,subvention:0,mou:0,nbItems:0};
-    const fillPct=c.plafond>0?Math.min(pc.assiette/c.plafond*100,100):0;
-    const jaugeColor=fillPct>100?"#dc2626":fillPct>90?"#f59e0b":c.couleur;
+    // Taux réel (peut dépasser 100 %) pour la couleur et le libellé ; borné pour la largeur seulement
+    const fillPctReel=c.plafond>0?pc.assiette/c.plafond*100:0;
+    const fillPct=Math.min(fillPctReel,100);
+    const jaugeColor=fillPctReel>100?"#dc2626":fillPctReel>90?"#f59e0b":c.couleur;
     const mouColor=pc.mou<0?"#dc2626":pc.mou<50000?"#e65100":"#2e7d32";
     return`<div class="contrat-card" style="border-top:4px solid ${c.couleur}">
       <div class="contrat-card-header">
@@ -1767,9 +2157,9 @@ function renderContratsTab(){
         <div>Période : <b>${c.annee_debut}–${c.annee_fin}</b> · Plafond : <b>${fmt(c.plafond)}</b> · Taux : <b>${Math.round(c.taux*100)}%</b></div>
         <div class="kpi-contrat-jauge" style="margin:8px 0">
           <div class="jauge-fill" style="width:${fillPct.toFixed(1)}%;background:${jaugeColor}"></div>
-          <span class="jauge-label">${fillPct.toFixed(0)}%</span>
+          <span class="jauge-label">${fillPctReel.toFixed(0)}%</span>
         </div>
-        <div>Items : <b>${pc.nbItems}</b> · Assiette : <b>${fmt(Math.round(pc.assiette))}</b> · Subvention : <b>${fmt(pc.subvention)}</b> · Mou : <b style="color:${mouColor}">${fmt(Math.abs(Math.round(pc.mou)))}</b></div>
+        <div>Items : <b>${pc.nbItems}</b> · Assiette : <b>${fmt(Math.round(pc.assiette))}</b> · Subvention : <b>${fmt(pc.subvention)}</b> · ${pc.mou<0?"⚠ Dépassement":"Mou"} : <b style="color:${mouColor}">${fmt(Math.abs(Math.round(pc.mou)))}</b></div>
       </div>
     </div>`;
   }).join("");
@@ -2009,16 +2399,20 @@ function openParamsModal(){
   g.innerHTML=ANNEES.map(a=>`<div class="year-label">${a}</div>`).join("")+ANNEES.map(a=>`<input type="number" id="d-${a}" min="0" step="1000" value="${p.dette_existante[a]||0}" />`).join("");
   openModal("modal-params");
 }
+// Nombre saisi, ou défaut si le champ est vide/invalide — 0 est une valeur valide.
+const nombreOu=(v,defaut)=>{const n=parseFloat(v);return Number.isFinite(n)?n:defaut;};
 function saveParams(){
   const p=state.parametres;
-  p.taux_tva_defaut=(parseFloat(document.getElementById("p-taux-tva-defaut").value)||10)/100;
+  p.taux_tva_defaut=nombreOu(document.getElementById("p-taux-tva-defaut").value,10)/100;
   p.tresorerie_initiale=parseInt(document.getElementById("p-tresorerie").value)||0;
   ANNEES.forEach(a=>p.dette_existante[a]=parseInt(document.getElementById("d-"+a).value)||0);
   // userName n'est plus modifiable depuis Paramètres — géré par le sélecteur d'utilisateur
   closeModal("modal-params");renderAll();saveState();
 }
 
+let ficheItemSeq=0; // incrémenté à chaque ouverture de fiche (voir uploadItemFiles)
 function openItemModal(id){
+  ficheItemSeq++;
   const isNew=id===null;
   document.getElementById("item-modal-title").textContent=isNew?"Ajouter un item":"Modifier l'item";
   document.getElementById("edit-item-id").value=isNew?uid():id;
@@ -2029,7 +2423,10 @@ function openItemModal(id){
   document.getElementById("f-cat").value=(it&&state.categories.includes(it.categorie))?it.categorie:state.categories[0]||"";
   document.getElementById("f-item").value=it?it.item:"";
   document.getElementById("f-cout").value=it?it.cout_ht:"";
-  document.getElementById("f-taux-tva").value=it&&it.taux_tva!=null?(it.taux_tva*100).toFixed(1):((state.parametres.taux_tva_defaut??0.10)*100).toFixed(1);
+  // Vide = l'item suit le taux par défaut (Paramètres). Pré-remplir figeait le taux à l'enregistrement.
+  const tvaChamp=document.getElementById("f-taux-tva");
+  tvaChamp.value=it&&it.taux_tva!=null?(it.taux_tva*100).toFixed(1):"";
+  tvaChamp.placeholder=`défaut : ${((state.parametres.taux_tva_defaut??0.10)*100).toFixed(1)}`;
   document.getElementById("f-statut").value=it?it.statut:"à valider";
   document.getElementById("f-fctva").checked=it?it.fctva:true;
   document.getElementById("f-actif").checked=it?(it.actif!==false):true;
@@ -2160,7 +2557,11 @@ function updateSubvPreview(){
   const corTot=state.items.filter(i=>i.contrat_id===contratId&&i.id!==editId&&i.actif!==false).reduce((s,i)=>s+i.cout_ht,0)+cout;
   const teff=corTot>c.plafond?c.plafond/corTot:1;
   const sv=cout*teff*c.taux;
-  document.getElementById("subv-preview").innerHTML=`Subvention ${c.nom} estimée : <strong>${fmt(Math.round(sv))}</strong>${corTot>c.plafond?` (écrêtage, assiette ${fmt(Math.round(corTot))})` :""}`;
+  const anDep=parseInt(document.getElementById("f-annee-dep").value);
+  const anSubv=parseInt(document.getElementById("f-annee-subv").value);
+  const memeAnnee=Number.isFinite(anDep)&&Number.isFinite(anSubv)&&anSubv<=anDep
+    ?`<br>⚠ Subvention encaissée en ${anSubv}, l'année même de la dépense : le solde n'est en général versé qu'après justification (N+1${anDep>=ANNEES[ANNEES.length-1]?", soit après "+ANNEES[ANNEES.length-1]+", hors plan":""}).`:"";
+  document.getElementById("subv-preview").innerHTML=`Subvention ${esc(c.nom)} estimée : <strong>${fmt(Math.round(sv))}</strong>${corTot>c.plafond?` (écrêtage, assiette ${fmt(Math.round(corTot))})` :""}${memeAnnee}`;
 }
 function onAcompteChange(){
   const p=parseFloat(document.getElementById("f-acompte-pct").value)||0;
@@ -2169,12 +2570,14 @@ function onAcompteChange(){
 function saveItem(){
   const id=document.getElementById("edit-item-id").value;
   const cout=parseFloat(document.getElementById("f-cout").value)||0;
+  // Un coût négatif abaissait l'assiette du contrat et faisait dépasser plafond × taux dans le plan
+  if(cout<0){alert("Le coût HT ne peut pas être négatif. Pour une moins-value, diminuez le coût de l'opération concernée.");return;}
   const contratId=document.querySelector('input[name="f-contrat"]:checked')?.value||"";
   const ap=Math.min(100,Math.max(0,parseFloat(document.getElementById("f-acompte-pct").value)||0));
   // Partir de l'existant pour ne pas écraser les champs non affichés
   const existing=id?state.items.find(x=>x.id===id):null;
   const it={
-    ...DEFAULT_ITEM_FIELDS,
+    ...JSON.parse(JSON.stringify(DEFAULT_ITEM_FIELDS)),
     ...(existing||{}),
     // Champs core
     id:id||uid(),
@@ -2316,8 +2719,10 @@ function saveContrat(){
   const nom=document.getElementById("c-nom").value.trim()||id;
   const annee_debut=parseInt(document.getElementById("c-annee-debut").value);
   const annee_fin=parseInt(document.getElementById("c-annee-fin").value);
-  const plafond=parseInt(document.getElementById("c-plafond").value)||500000;
-  const taux=(parseFloat(document.getElementById("c-taux").value)||70)/100;
+  const plafond=nombreOu(document.getElementById("c-plafond").value,500000);
+  const taux=nombreOu(document.getElementById("c-taux").value,70)/100;
+  if(plafond<=0){alert("Le plafond doit être supérieur à 0 €.");return;}
+  if(taux<0||taux>1){alert("Le taux doit être compris entre 0 et 100 %.");return;}
   const couleur=document.getElementById("c-couleur").value;
   const enjeux_strategiques=document.getElementById("c-enjeux").value.trim();
   const date_deliberation_cor=document.getElementById("c-delib-date").value;
@@ -2368,6 +2773,9 @@ function openEmpruntModal(id){
 }
 function saveEmprunt(){
   const id=document.getElementById("edit-emp-id").value;
+  const dureeSaisie=nombreOu(document.getElementById("e-duree").value,15);
+  if(dureeSaisie<1){alert("La durée de l'emprunt doit être d'au moins 1 an.");return;}
+  if(nombreOu(document.getElementById("e-montant").value,0)<0){alert("Le montant de l'emprunt ne peut pas être négatif.");return;}
   const emp={id:id||uid(),nom:document.getElementById("e-nom").value.trim()||"Emprunt",montant:parseFloat(document.getElementById("e-montant").value)||0,annee_souscription:parseInt(document.getElementById("e-annee").value),mois_souscription:parseInt(document.getElementById("e-mois").value)||1,duree_ans:parseInt(document.getElementById("e-duree").value)||15,taux:parseFloat(document.getElementById("e-taux").value)||0,type:document.getElementById("e-type").value,differe_ans:parseInt(document.getElementById("e-differe").value)||0};
   if(id){const i=state.emprunts.findIndex(e=>e.id===id);if(i>=0)state.emprunts[i]=emp;}
   else{state.emprunts.push(emp);}
@@ -2431,6 +2839,9 @@ async function dupliquerFichier(fromUser){
   if(!moi){alert("Choisissez d'abord une version active.");return;}
   const label=fromUser===''?'Partagé':fromUser;
   if(!confirm(`Remplacer la version active par celle de "${label}" ?\nVotre travail actuel sera écrasé.`))return;
+  await saveChain;
+  // Travail non envoyé au serveur : le remplacement l'effacerait sans trace côté serveur.
+  if(nonSynchro)sauvegarderCopieSecours(state);
   try{
     const resp=await fetch(`${API_URL}?action=copy&from=${encodeURIComponent(fromUser)}&to=${encodeURIComponent(moi)}`,
       {method:'POST',headers:{'X-CSRF-Token':CSRF_TOKEN},credentials:'include'});
@@ -2438,6 +2849,7 @@ async function dupliquerFichier(fromUser){
     const server=await loadFromServer();
     if(server&&server.ok&&server.data&&server.data.items&&server.data.parametres){
       applyMigrated(migrateState(server.data));
+      conflitServeur=false;modeSecours=null;marquerSynchro();
       saveState();renderAll();
       alert(`Fichier de "${label}" chargé ✓`);
     }else{
@@ -2460,7 +2872,12 @@ function importJSON(ev){
     try{
       const d=JSON.parse(e.target.result);
       if(!d.items||!d.parametres)throw new Error("Format invalide");
+      const journalAvant=state.journalEnvois||[];
       applyMigrated(migrateState(d));
+      // Le journal de la version courante est conservé (sinon des envois déjà arrivés
+      // ne seraient plus reconnus et redeviendraient des « modifications non enregistrées »)
+      state.journalEnvois=[...new Set([...journalAvant,...(state.journalEnvois||[])])].slice(-JOURNAL_MAX);
+      remplacementChoisi=true; // la version serveur remplacée est épinglée sur le serveur
       renderAll();saveState();alert("Fichier chargé ✓");
     }catch(err){alert("Erreur: "+err.message);}
   };
@@ -2546,14 +2963,16 @@ const PHASES_LABELS=["Études","APS","APD","PRO","DCE","Travaux","Réception"];
 function renderEcheancierTable(phases){
   const tbody=document.getElementById("echeancier-tbody");
   if(!tbody)return;
-  if(!phases||!phases.length){tbody.innerHTML="";return;}
+  // L'alerte d'écart est recalculée pour CETTE fiche (sinon celle de la fiche précédente restait affichée)
+  if(!phases||!phases.length){tbody.innerHTML="";checkEcheancierBalance();return;}
   tbody.innerHTML=phases.map((ph,i)=>`<tr>
-    <td><select onchange="checkEcheancierBalance()">${PHASES_LABELS.map(l=>`<option${l===ph.label?" selected":""}>${l}</option>`).join("")}</select></td>
-    <td><input type="text" value="${ph.debut||""}" placeholder="mm/aaaa" style="width:90px" /></td>
-    <td><input type="text" value="${ph.fin||""}" placeholder="mm/aaaa" style="width:90px" /></td>
-    <td><input type="number" value="${ph.montant||0}" min="0" step="100" oninput="checkEcheancierBalance()" /></td>
+    <td><select onchange="checkEcheancierBalance()">${PHASES_LABELS.map(l=>`<option${l===ph.label?" selected":""}>${esc(l)}</option>`).join("")}</select></td>
+    <td><input type="text" value="${esc(ph.debut)}" placeholder="mm/aaaa" style="width:90px" /></td>
+    <td><input type="text" value="${esc(ph.fin)}" placeholder="mm/aaaa" style="width:90px" /></td>
+    <td><input type="number" value="${Number(ph.montant)||0}" min="0" step="100" oninput="checkEcheancierBalance()" /></td>
     <td><button class="btn btn-danger btn-sm" onclick="removeEcheancierRow(this)">✕</button></td>
   </tr>`).join("");
+  checkEcheancierBalance();
 }
 
 function addEcheancierRow(){
@@ -2712,10 +3131,15 @@ function calcChecklist(contratId){
       const comp=calcItemCompletude(it);
       const ok=comp.niveau==="complet";
       const warn=comp.niveau==="partiel";
+      // Mêmes critères que calcItemCompletude (sinon ⚠ sans élément manquant affiché)
       const manq=[];
+      if(!it.item?.trim())manq.push("intitulé");
+      if(!(it.cout_ht>0))manq.push("coût HT");
       if(!it.description_technique?.trim())manq.push("description technique");
       if(!it.echeancier_phases?.length)manq.push("échéancier");
+      if(it.cout_fonctionnement_annuel==null)manq.push("coût de fonctionnement");
       if(!it.localisation?.adresse?.trim())manq.push("localisation");
+      comp.manques.forEach(m=>manq.push(m));
       return check(ok,warn,manq,`Dossier technique : ${it.item}`,"Onglet Items","switchTab('items',document.querySelector('[onclick*=items]'))");
     }),
     (()=>{
@@ -2727,7 +3151,7 @@ function calcChecklist(contratId){
       return check(ok,!!eng.avis_ddfip,ok?[]:["Avis non reçu ou date manquante"],"Avis DDFiP (Direction Départementale des Finances Publiques)","Onglet Dossier CoR","");
     })(),
     (()=>{
-      const hasAbf=state.items.some(i=>i.contexte_abf);
+      const hasAbf=itemsCor.some(i=>i.contexte_abf);
       if(!hasAbf)return{piece:"Avis ABF (non applicable)",statut:"ok",source:"—",lien:"",manquants:[]};
       const ok=!!(eng.avis_abf&&eng.date_avis_abf);
       return check(ok,!!eng.avis_abf,ok?[]:["Opérations en zone ABF : avis requis"],"Avis ABF (Architecte des Bâtiments de France)","Onglet Dossier CoR","");
@@ -2756,7 +3180,7 @@ function renderAttachedFiles(files, containerId){
   if(!files?.length){div.innerHTML='<span class="fichier-list-empty">Aucun fichier</span>';return;}
   div.innerHTML=files.map(f=>{
     const isImg=/\.(jpg|jpeg|png|gif|webp)$/i.test(f);
-    const url=`uploads/${encodeURIComponent(f)}`;
+    const url=`api/file.php?name=${encodeURIComponent(f)}`; // session requise (uploads/ fermé)
     // Format actuel : itemId_photos|devis_hash8_nom — ancien format : itemId_hash8_nom
     const label=f.replace(/^[^_]+_(?:photos|devis)_[a-f0-9]{8}_/,'').replace(/^[^_]+_[a-f0-9]{8}_/,'');
     return`<div class="fichier-item" data-name="${esc(f)}">
@@ -2787,6 +3211,7 @@ async function uploadItemFiles(input, fileType='photos'){
   const progressId=fileType==='photos'?'f-photos-upload-progress':'f-devis-upload-progress';
   const progress=document.getElementById(progressId);
   const itemId=document.getElementById('edit-item-id').value||'tmp';
+  const seq=ficheItemSeq;
   const fd=new FormData();
   fd.append('item_id',itemId);
   fd.append('file_type',fileType);
@@ -2802,6 +3227,22 @@ async function uploadItemFiles(input, fileType='photos'){
       input.value='';return;
     }
     const data=await resp.json();
+    // Fiche fermée ou remplacée pendant l'envoi : on rattache à l'item d'origine,
+    // jamais à la fiche ouverte entre-temps.
+    const ficheChangee=seq!==ficheItemSeq||!document.getElementById('modal-item').classList.contains('open');
+    if(ficheChangee){
+      const orig=state.items.find(i=>i.id===itemId);
+      const noms=data.uploaded||[];
+      if(orig&&noms.length){
+        orig[fileType]=[...(orig[fileType]||[]),...noms];
+        saveState();renderAll();
+        alert(`${noms.length} fichier(s) envoyé(s) après la fermeture de la fiche : rattaché(s) à « ${orig.item} ».`);
+      }else if(noms.length){
+        alert(`La fiche a été fermée avant la fin de l'envoi : ${noms.length} fichier(s) non rattaché(s). Rouvrez la fiche et ajoutez-les à nouveau.`);
+      }
+      progress.style.display='none';
+      input.value='';return;
+    }
     if(fileType==='photos'){
       renderAttachedFiles([...getPhotosFromUI(),...(data.uploaded||[])],'f-photos-list');
     }else{
@@ -2852,6 +3293,28 @@ function deleteFichier(el){
 }
 
 /* ===== ZONE PDF ===== */
+// La police standard de jsPDF (Helvetica, WinAnsi) ne connaît pas certains caractères.
+// Un seul caractère inconnu fait encoder TOUTE la chaîne sur 2 octets : l'espace fine
+// insécable U+202F de toLocaleString("fr-FR") sortait « 485 /000 € », ☑/☐ sortaient « & ».
+const PDF_REMPLACEMENTS={"\u202F":" ","\u00A0":" ","\u2009":" ","\u2007":" ","\u2002":" ","\u2003":" ",
+  "☑":"[X]","☐":"[ ]","✓":"v","✔":"v","✗":"x","≥":">=","≤":"<=","≠":"<>","→":"->","←":"<-","⚠":"/!\\","\u2212":"-"};
+function pdfTexte(t){
+  return String(t??"")
+  .replace(/[\u202F\u00A0\u2009\u2007\u2002\u2003☑☐✓✔✗≥≤≠→←⚠\u2212]/g,ch=>PDF_REMPLACEMENTS[ch])
+  // Tout autre caractère hors WinAnsi (émojis…) est retiré plutôt que de corrompre la ligne.
+  .replace(/[^\n\r\t\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/gu,"");
+}
+function nouveauPDF(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const text=doc.text.bind(doc),split=doc.splitTextToSize.bind(doc),largeur=doc.getTextWidth.bind(doc);
+  doc.text=(t,...a)=>text(Array.isArray(t)?t.map(pdfTexte):pdfTexte(t),...a);
+  doc.splitTextToSize=(t,...a)=>split(pdfTexte(t),...a);
+  doc.getTextWidth=t=>largeur(pdfTexte(t));
+  return doc;
+}
+// Date ISO (AAAA-MM-JJ, champ <input type=date>) → JJ/MM/AAAA
+const dateFR=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d||""));return m?`${m[3]}/${m[2]}/${m[1]}`:String(d||"");};
 function pdfHelpers(doc){
   const margin=20,pageW=210,maxW=pageW-2*margin;
   let y=25,pageNum=1;
@@ -2871,8 +3334,19 @@ function pdfHelpers(doc){
   const checkPB=(h=15)=>{if(y+h>282)newPage();};
 
   const h1=(txt)=>{checkPB(18);doc.setFontSize(15);doc.setFont(undefined,"bold");doc.setTextColor(26,58,92);doc.text(txt,margin,y);y+=5;doc.setDrawColor(26,58,92);doc.line(margin,y,pageW-margin,y);y+=8;doc.setTextColor(0,0,0);doc.setFont(undefined,"normal");};
-  const h2=(txt)=>{checkPB(12);doc.setFontSize(11);doc.setFont(undefined,"bold");doc.setTextColor(46,125,50);doc.text(txt,margin,y);y+=7;doc.setTextColor(0,0,0);doc.setFont(undefined,"normal");};
-  const p=(txt,indent=0)=>{doc.setFontSize(10);doc.setFont(undefined,"normal");const lines=doc.splitTextToSize(txt,maxW-indent);checkPB(lines.length*5+2);doc.text(lines,margin+indent,y);y+=lines.length*5+2;};
+  const h2=(txt)=>{checkPB(22);doc.setFontSize(11);doc.setFont(undefined,"bold");doc.setTextColor(46,125,50);doc.text(txt,margin,y);y+=7;doc.setTextColor(0,0,0);doc.setFont(undefined,"normal");};
+  // Ligne par ligne : un paragraphe plus long que la page continue sur la suivante
+  // (au lieu de sortir de la feuille), avec police et couleur rétablies après l'en-tête.
+  const p=(txt,indent=0)=>{
+    doc.setFontSize(10);doc.setFont(undefined,"normal");
+    const couleur=doc.getTextColor();
+    const lines=doc.splitTextToSize(String(txt??""),maxW-indent);
+    lines.forEach(l=>{
+      if(y+5>282){newPage();doc.setFontSize(10);doc.setFont(undefined,"normal");doc.setTextColor(couleur);}
+      doc.text(l,margin+indent,y);y+=5;
+    });
+    y+=2;
+  };
   const kv=(k,v)=>{checkPB(7);doc.setFontSize(10);doc.setFont(undefined,"bold");doc.text(k+" : ",margin,y);const kw=doc.getTextWidth(k+" : ");doc.setFont(undefined,"normal");doc.text(String(v||"—"),margin+kw,y);y+=6;};
   const sp=(h=5)=>{y+=h;};
   const line=()=>{checkPB(5);doc.setDrawColor(220,220,220);doc.line(margin,y,pageW-margin,y);y+=5;doc.setDrawColor(0,0,0);};
@@ -2882,8 +3356,7 @@ function pdfHelpers(doc){
 function buildDossierPDF(contratId){
   contratId=contratId||getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
-  const {jsPDF}=window.jspdf;
-  const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const doc=nouveauPDF();
   const {addHeader,newPage,h1,h2,p,kv,sp,line,margin,pageW,maxW}=pdfHelpers(doc);
   const c=state.commune;
   const today=new Date().toLocaleDateString("fr-FR");
@@ -2898,7 +3371,7 @@ function buildDossierPDF(contratId){
   doc.text(`Commune de ${c.nom}`,pageW/2,y,{align:"center"});y+=8;
   doc.setFontSize(11);doc.text(`${c.departement} — ${c.region}`,pageW/2,y,{align:"center"});y+=15;
   doc.setFontSize(10);doc.setTextColor(100,100,100);
-  if(contrat?.date_deliberation_cor)doc.text(`Délibération n° ${contrat.numero_deliberation_cor||"—"} du ${contrat.date_deliberation_cor}`,pageW/2,y,{align:"center"}),y+=6;
+  if(contrat?.date_deliberation_cor)doc.text(`Délibération n° ${contrat.numero_deliberation_cor||"—"} du ${dateFR(contrat.date_deliberation_cor)}`,pageW/2,y,{align:"center"}),y+=6;
   doc.text(`Généré le ${today}`,pageW/2,y,{align:"center"});
 
   // Section 1 : Commune
@@ -2907,7 +3380,7 @@ function buildDossierPDF(contratId){
   kv("Commune",`${c.nom} (${c.code_postal})`);
   kv("Code INSEE",c.code_insee);kv("EPCI",c.epci);
   kv("Population",c.population?`${c.population.toLocaleString("fr-FR")} hab.`:"—");
-  kv("Superficie",c.superficie_km2?`${c.superficie_km2} km²`:"—");
+  kv("Superficie",c.superficie_km2?`${Number(c.superficie_km2).toLocaleString("fr-FR")} km²`:"—");
   kv("Maire",`${c.maire?.prenom||""} ${c.maire?.nom||"—"}`.trim());
   if(c.adresse_mairie?.voie)kv("Adresse mairie",[c.adresse_mairie.voie,c.adresse_mairie.cp,c.adresse_mairie.ville].filter(Boolean).join(", "));
   if(c.maire?.courriel)kv("Courriel",c.maire.courriel);
@@ -2916,7 +3389,7 @@ function buildDossierPDF(contratId){
   if(c.presentation_generale){h2("Présentation générale");p(c.presentation_generale);}
   if(c.contexte_territorial){sp(3);h2("Contexte territorial");p(c.contexte_territorial);}
   if(contrat?.enjeux_strategiques){sp(3);h2("Enjeux stratégiques");p(contrat.enjeux_strategiques);}
-  if(c.documents_urbanisme?.type){sp(3);h2("Document d'urbanisme");kv("Type",c.documents_urbanisme.type);if(c.documents_urbanisme.date_approbation)kv("Approuvé le",c.documents_urbanisme.date_approbation);}
+  if(c.documents_urbanisme?.type){sp(3);h2("Document d'urbanisme");kv("Type",c.documents_urbanisme.type);if(c.documents_urbanisme.date_approbation)kv("Approuvé le",dateFR(c.documents_urbanisme.date_approbation));}
 
   // Section 2 : Engagements
   newPage();
@@ -2941,9 +3414,20 @@ function buildDossierPDF(contratId){
     kv("Catégorie",it.categorie);kv("Contrat",getContrat(it.contrat_id)?.nom||it.contrat_id);
     kv("Coût HT",fmt(it.cout_ht));kv("Subvention estimée",fmt(Math.round(subvItem(it))));
     kv("Année de dépense",it.annee_depense);kv("Statut",it.statut);
+    if(it.niveau_etudes)kv("Niveau d'études",it.niveau_etudes);
     if(it.description_technique){sp(2);p(it.description_technique,5);}
+    if(it.objectifs_besoins)p(`Objectifs et besoins : ${it.objectifs_besoins}`,5);
+    if(it.insertion_paysage_urbanisme)p(`Insertion paysagère et urbanisme : ${it.insertion_paysage_urbanisme}`,5);
+    const pe=it.performance_energetique||{};
+    [["niveau_vise","Performance énergétique visée"],["isolation","Isolation"],["chauffage","Chauffage"],["enr","Énergies renouvelables"]]
+      .forEach(([k,lib])=>{if(pe[k])p(`${lib} : ${pe[k]}`,5);});
+    if(it.acces_abords)p(`Accès et abords : ${it.acces_abords}`,5);
     if(it.localisation?.adresse)kv("Localisation",it.localisation.adresse);
-    if(it.cout_fonctionnement_annuel>0)kv("Fonctionnement annuel",fmt(it.cout_fonctionnement_annuel));
+    if(it.localisation?.parcelle_cadastrale)kv("Parcelle cadastrale",it.localisation.parcelle_cadastrale);
+    if(it.contexte_abf)kv("Périmètre ABF","Oui — avis de l'ABF requis");
+    if(it.zone_protegee)kv("Zone protégée",it.zone_protegee);
+    if(it.cout_fonctionnement_annuel!=null&&it.cout_fonctionnement_annuel!=="")kv("Fonctionnement annuel",fmt(Number(it.cout_fonctionnement_annuel)));
+    if(it.detail_fonctionnement)p(`Détail du fonctionnement : ${it.detail_fonctionnement}`,5);
     if(it.echeancier_phases?.length){
       sp(2);doc.setFontSize(9);doc.setTextColor(80,80,80);
       it.echeancier_phases.forEach(ph=>p(`  • ${ph.label} : ${ph.debut||"?"}–${ph.fin||"?"} — ${fmt(ph.montant)}`,5));
@@ -2954,17 +3438,24 @@ function buildDossierPDF(contratId){
   const totalCor=itemsCor.reduce((s,i)=>s+i.cout_ht,0);
   sp(2);p(`Total programme CoR : ${fmt(Math.round(totalCor))} HT`);
 
-  // Section 4 : Plan de financement (synthèse)
+  // Section 4 : Plan de financement — périmètre du SEUL contrat présenté
+  // (auparavant : plan communal global, autres contrats et virement compris,
+  // en contradiction avec la section 3).
   newPage();
-  h1("4. Plan pluriannuel de financement (synthèse)");
-  const pl=calcPlan();
-  kv("Total dépenses",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].dep,0))));
-  kv("dont Travaux",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].travaux,0))));
-  kv("Total recettes",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].rec,0))));
-  kv("dont Subventions CoR",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].subv,0))));
-  kv("dont FCTVA",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].fctva,0))));
-  kv("dont Emprunts",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].emp_new,0))));
-  kv("dont Autofinancement",fmt(Math.round(ANNEES.reduce((s,a)=>s+pl[a].vir,0))));
+  h1(`4. Plan de financement des opérations — ${contrat?.nom||"CoR"}`);
+  const coutHT=itemsCor.reduce((s,i)=>s+i.cout_ht,0);
+  const coutTTC=itemsCor.reduce((s,i)=>s+i.cout_ht*(1+itemTva(i)),0);
+  const subvTot=itemsCor.reduce((s,i)=>s+subvItem(i),0);
+  const fctvaTot=itemsCor.reduce((s,i)=>s+fctvaItem(i),0);
+  kv("Coût des opérations HT",fmt(Math.round(coutHT)));
+  kv("Coût des opérations TTC",fmt(Math.round(coutTTC)));
+  kv(`Subvention ${contrat?.nom||"CoR"} (Région + Département)`,fmt(Math.round(subvTot)));
+  kv("FCTVA estimé",fmt(Math.round(fctvaTot)));
+  kv("Reste à charge de la commune (TTC)",fmt(Math.round(coutTTC-subvTot-fctvaTot)));
+  if(contrat&&coutHT>contrat.plafond)p(`Assiette supérieure au plafond de ${fmt(contrat.plafond)} HT : subvention écrêtée.`);
+  sp(3);h2("Calendrier des dépenses (HT)");
+  const parAn={};itemsCor.forEach(i=>{parAn[i.annee_depense]=(parAn[i.annee_depense]||0)+i.cout_ht;});
+  Object.keys(parAn).sort().forEach(a=>kv(String(a),fmt(Math.round(parAn[a]))));
 
   // Section 5 : Annexes
   newPage();
@@ -2981,8 +3472,7 @@ function buildDossierPDF(contratId){
 function buildCourrierCCPL(contratId){
   contratId=contratId||getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
-  const {jsPDF}=window.jspdf;
-  const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const doc=nouveauPDF();
   const c=state.commune;
   const today=new Date().toLocaleDateString("fr-FR");
   const maire=`${c.maire?.prenom||""} ${c.maire?.nom||"Le Maire"}`.trim();
@@ -3021,8 +3511,7 @@ function buildCourrierCCPL(contratId){
 function buildCourrierDDFiP(contratId){
   contratId=contratId||getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===contratId)||state.contrats[0];
-  const {jsPDF}=window.jspdf;
-  const doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const doc=nouveauPDF();
   const c=state.commune;
   const today=new Date().toLocaleDateString("fr-FR");
   const maire=`${c.maire?.prenom||""} ${c.maire?.nom||"Le Maire"}`.trim();
@@ -3069,15 +3558,16 @@ function genererDossierPDF(){
   buildDossierPDF(cid).save(`dossier_${corSlug}_${nom}_${new Date().toISOString().slice(0,10)}.pdf`);
 }
 
-function genererCourriers(){
-  const {jsPDF}=window.jspdf;
-  if(!jsPDF){alert("jsPDF non disponible.");return;}
+// Un bouton par courrier : un second téléchargement lancé par minuterie (hors clic)
+// pouvait être bloqué par le navigateur sans aucun message.
+function genererCourrier(dest){
+  if(!window.jspdf||!window.jspdf.jsPDF){alert("jsPDF non disponible.");return;}
   const cid=getActiveDossierContratId();
   const contrat=state.contrats.find(c=>c.id===cid);
   const c=state.commune;const nom=slugify(c.nom);const d=new Date().toISOString().slice(0,10);
   const corSlug=slugify(contrat?.nom||"cor");
-  buildCourrierCCPL(cid).save(`courrier_CCPL_${corSlug}_${nom}_${d}.pdf`);
-  setTimeout(()=>buildCourrierDDFiP(cid).save(`courrier_DDFiP_${corSlug}_${nom}_${d}.pdf`),600);
+  const doc=dest==='DDFiP'?buildCourrierDDFiP(cid):buildCourrierCCPL(cid);
+  doc.save(`courrier_${dest}_${corSlug}_${nom}_${d}.pdf`);
 }
 
 async function exporterZIP(){
@@ -3118,7 +3608,7 @@ async function exporterZIP(){
     const piecesFolder=zip.folder("pièces_jointes");
     await Promise.all(allFiles.map(async name=>{
       try{
-        const r=await fetch(`uploads/${encodeURIComponent(name)}`);
+        const r=await fetch(`api/file.php?name=${encodeURIComponent(name)}`,{credentials:'include'});
         if(r.ok)piecesFolder.file(name,await r.arrayBuffer());
         else piecesManquantes.push(name);
       }catch{piecesManquantes.push(name);}
@@ -3144,7 +3634,7 @@ if(!window.location.hash.includes('test')){
   // valide, api/state.php répond 401 sur tout de toute façon ; on redirige
   // d'abord vers le hub plutôt que de laisser l'app charger à vide.
   fetch('/apps/portail/api/portail.php?action=me',{credentials:'include'})
-    .then(r=>r.json())
+    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
     .then(meData=>{
       if(!meData.compte){
         location.href='/apps/index.html?retour='+encodeURIComponent(location.pathname);
@@ -3165,6 +3655,13 @@ if(!window.location.hash.includes('test')){
           openUserPicker(true);
         }
       });
+    })
+    .catch(err=>{
+      // Portail injoignable : on n'affiche ni n'enregistre rien (sinon données d'exemple modifiables).
+      console.warn('Portail injoignable:',err);
+      document.body.classList.add("app-locked");
+      const el=document.getElementById("sync-banner");
+      if(el){el.className='sync-banner grave';el.innerHTML='<strong>Connexion au portail impossible :</strong> rien n\'est affiché ni enregistré. <button type="button" onclick="location.reload()">Recharger la page</button>';el.hidden=false;}
     });
 }
 </script>

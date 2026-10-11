@@ -4,8 +4,8 @@ declare(strict_types=1);
 /**
  * Initialise une base de test vierge pour l'API state.php : (ré)applique
  * docs/schema.sql (tables pc_state / pc_state_backups). Aucun seed de
- * données : l'authentification de state.php est un simple token statique
- * (TEST_TOKEN, défini dans tests-api/run.php), pas un compte en base.
+ * données : l'authentification portail est simulée par un stub
+ * (tests-api/stubs/portail/api/lib/auth.php), pas un compte en base.
  *
  * Usage : CONTRAT_RURAL_DB_CONFIG_PATH=tests-api/config.test.php php tests-api/bootstrap/setup_test_db.php
  * (tests-api/run.sh positionne les variables d'environnement nécessaires).

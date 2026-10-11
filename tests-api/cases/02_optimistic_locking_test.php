@@ -45,3 +45,13 @@ t('premier POST sur un utilisateur nouveau avec X-Base-Rev vide est accepté', f
     $resp = $c->postState($user, $body, '');
     assert_status($resp, 200);
 });
+
+t('POST sans en-tête X-Base-Rev → 428, rien n\'est écrit (plus d\'écriture aveugle)', function () {
+    $user = unique_marker('sans_rev');
+    $c = api();
+    $body = json_encode(['items' => [['id' => 'v1']], 'parametres' => []]);
+    $c->postState($user, $body, '');
+    $resp = $c->rawRequest('POST', ['user' => $user], json_encode(['items' => [], 'parametres' => []]));
+    assert_status($resp, 428);
+    assert_eq($body, $c->getState($user)['raw']);
+});

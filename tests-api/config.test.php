@@ -17,8 +17,7 @@ define('DB_USER',    getenv('CONTRAT_RURAL_TEST_DB_USER') ?: 'contrat_rural_test
 define('DB_PASS',    getenv('CONTRAT_RURAL_TEST_DB_PASS') ?: 'contrat_rural_test_pw');
 define('DB_CHARSET', 'utf8mb4');
 
-// Non utilisé par la suite de tests HTTP (le token d'authentification de
-// state.php est TEST_TOKEN dans tests-api/run.php, pas MIGRATE_TOKEN) —
-// défini uniquement pour que ce fichier reste un gabarit complet, au même
-// titre que config/db_config.sample.php.
+// Non utilisé par la suite de tests HTTP (l'authentification est simulée par
+// tests-api/stubs/portail/api/lib/auth.php) — défini uniquement pour que ce
+// fichier reste un gabarit complet, au même titre que config/db_config.sample.php.
 define('MIGRATE_TOKEN', 'test-only-token-never-used');

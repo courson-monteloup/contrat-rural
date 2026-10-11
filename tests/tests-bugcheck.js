@@ -258,6 +258,7 @@ suite("Revue 2026-07-19 : contrats, cache local, conflits", () => {
     const app = getApp();
     const origSave = app.saveToServer;
     app.saveToServer = async () => true;
+    app.modeSecours = null; // un test précédent a pu simuler un serveur injoignable
     try {
       app.localStorage.removeItem("contrat_rural_state");
       app.saveState();

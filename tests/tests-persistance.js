@@ -102,6 +102,8 @@ suite("Persistance userName (multi-utilisateurs)", () => {
   test("saveToServer ne sérialise PAS le userName dans le payload", async () => {
     const app = getApp();
     app.state.ui.userName = 'camille';
+    app.serverRev = 'rev-x';        // version chargée (sinon aucune écriture serveur)
+    app.conflitServeur = false;
     let capturedBody = null;
     const origFetch = app.fetch || window.fetch;
     // Stub fetch sur la fenêtre de l'iframe
@@ -119,6 +121,7 @@ suite("Persistance userName (multi-utilisateurs)", () => {
     } finally {
       app.fetch = origFetch;
       app.state.ui.userName = '';
+      app.serverRev = null;
     }
   });
 

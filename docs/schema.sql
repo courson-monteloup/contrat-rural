@@ -17,10 +17,15 @@ CREATE TABLE IF NOT EXISTS pc_state (
   UNIQUE KEY uq_pc_state_user (nom_utilisateur)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Rotation PAR UTILISATEUR : au plus 10 lignes par nom_utilisateur, purgées par
--- api/state.php après chaque insertion (voir fonction backupState). Jamais de
--- purge croisée entre utilisateurs différents (même comportement que l'ancien
--- data/backups/ basé sur glob() par nom de fichier).
+-- Rotation PAR UTILISATEUR (api/state.php, backupState) : au plus une sauvegarde
+-- toutes les 5 minutes ; les 30 plus récentes, puis la plus récente de chaque jour
+-- sur 90 jours. Lignes nom_utilisateur = '@<version>' : versions écrasées par un
+-- choix explicite (conflit tranché, import, duplication), JAMAIS purgées. Jamais de purge croisée
+-- entre utilisateurs différents. Aucune sauvegarde quand le contenu envoyé est
+-- identique à la version enregistrée.
+-- Collation _ci : « Budget » et « budget » désignent la même ligne — state.php
+-- refuse (409 NameCollision) un nom qui ne diffère d'un existant que par la
+-- casse ou les accents ; aucune migration de la colonne n'est nécessaire.
 CREATE TABLE IF NOT EXISTS pc_state_backups (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nom_utilisateur VARCHAR(30) NOT NULL,
