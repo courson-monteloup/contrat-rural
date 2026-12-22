@@ -29,7 +29,7 @@ function requireLogin(bool $mdpTemporaireAccepte = false): array {
         respond(['error' => 'Vous devez changer votre mot de passe avant de continuer',
                  'doit_changer_mot_de_passe' => true], 403);
     }
-    return ['id' => (int)$id, 'role' => 'elu', 'doit_changer_mot_de_passe' => false];
+    return ['id' => (int)$id, 'identifiant' => 'compte' . (int)$id, 'role' => 'elu', 'doit_changer_mot_de_passe' => false];
 }
 
 function requireLoginPage(): array { return requireLogin(); }

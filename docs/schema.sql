@@ -33,3 +33,15 @@ CREATE TABLE IF NOT EXISTS pc_state_backups (
   saved_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_pc_state_backups_user_id (nom_utilisateur, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Paramètres communs à toutes les versions et à tous les comptes (api/parametres.php).
+-- Aujourd'hui une seule clé : 'taux_fctva', en fraction (0.16404000 = 16,404 %).
+-- Ligne absente = jamais modifié : chaque version utilise le taux de son propre JSON.
+-- En production, exécuter seulement ce CREATE TABLE (phpMyAdmin) : NE PAS relancer
+-- setup/migrate_state_to_db.php, qui réimporterait data/state*.json par-dessus pc_state.
+CREATE TABLE IF NOT EXISTS pc_parametres (
+  cle         VARCHAR(40) NOT NULL PRIMARY KEY,
+  valeur      DECIMAL(16,8) NOT NULL,
+  modifie_par VARCHAR(190) NULL,
+  modifie_le  DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

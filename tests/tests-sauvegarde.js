@@ -13,6 +13,10 @@ suite("Sauvegarde serveur — aucune perte de données", () => {
       if (String(url).includes('portail.php')) {
         return { ok:true, status:200, json: async () => ({ compte:{id:1}, csrf_token:'jeton-neuf' }) };
       }
+      // Taux commun (tests-fctva.js) : pas un chargement de version, non compté dans db.gets
+      if (String(url).includes('parametres.php')) {
+        return { ok:true, status:200, json: async () => ({ taux_fctva:null, modifie_le:null, modifie_par:null }) };
+      }
       if (opts.method === 'POST') {
         const base = opts.headers['X-Base-Rev'];
         const csrf = opts.headers['X-CSRF-Token'];

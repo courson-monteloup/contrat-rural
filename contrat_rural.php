@@ -580,6 +580,13 @@ requireLoginPage();
       <div class="form-group"><label>Taux TVA défaut (%) <small style="color:#888;font-weight:400">pour les nouveaux items</small></label><input type="number" id="p-taux-tva-defaut" value="10" step="0.5" /></div>
       <div class="form-group"><label>Trésorerie initiale 2026 (€)</label><input type="number" id="p-tresorerie" value="0" step="1000" /></div>
     </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="p-taux-fctva">Taux FCTVA (% du TTC) <small style="color:#888;font-weight:400">commun à toutes les versions et à tous les comptes</small></label>
+        <input type="number" id="p-taux-fctva" min="0" max="100" step="any" />
+        <small id="p-taux-fctva-info" style="color:#888"></small>
+      </div>
+    </div>
     <div class="form-divider"></div>
     <div class="form-group">
       <label>Version active</label>
@@ -1178,6 +1185,43 @@ async function loadFromServer(user){
   }catch(err){console.warn('Serveur hors-ligne:',err.message);return{ok:false,data:null};}
 }
 
+/* ---- Taux FCTVA commun à toutes les versions (api/parametres.php) ----
+   Gardé HORS de state : l'y recopier modifierait chaque version à l'ouverture et
+   ferait passer une copie locale pour différente du serveur (voir memeContenu).
+   var (pas let) : exposés sur window pour le test runner. */
+const API_PARAMETRES='api/parametres.php';
+var tauxFctvaCommun=null;  // null = jamais modifié → taux enregistré dans la version
+var tauxFctvaLu=false;     // false = lecture pas faite ou échouée → champ verrouillé
+var tauxFctvaTrace=null;   // {le, par} : dernière modification
+const tauxFctva=()=>tauxFctvaCommun??state.parametres.taux_fctva??0.16404;
+// 0.16404 → 16.404 (pour un champ) ; l'arrondi efface les résidus de calcul flottant.
+const tauxFctvaPct=()=>+(tauxFctva()*100).toFixed(6);
+function retenirTauxFctva(j){
+  tauxFctvaCommun=(j&&typeof j.taux_fctva==='number')?j.taux_fctva:null;
+  tauxFctvaTrace=(j&&j.modifie_le)?{le:j.modifie_le,par:j.modifie_par}:null;
+  tauxFctvaLu=true;
+}
+async function chargerTauxFctva(){
+  try{
+    const resp=await fetch(API_PARAMETRES,{credentials:'include'});
+    if(!resp.ok)throw new Error('HTTP '+resp.status);
+    retenirTauxFctva(await resp.json());
+  }catch(err){console.warn('Taux FCTVA commun illisible:',err.message);}
+}
+// Retourne null si le taux est enregistré, sinon le motif de l'échec.
+async function enregistrerTauxFctva(taux,retenteCsrf){
+  try{
+    const resp=await fetch(API_PARAMETRES,{method:'POST',credentials:'include',
+      headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF_TOKEN},body:JSON.stringify({taux_fctva:taux})});
+    // Jeton CSRF périmé (reconnexion dans un autre onglet) : on le rafraîchit une fois
+    if(resp.status===403&&!retenteCsrf&&await rafraichirSession())return enregistrerTauxFctva(taux,true);
+    const j=await resp.json().catch(()=>({}));
+    if(!resp.ok)return j.error||('HTTP '+resp.status);
+    retenirTauxFctva(j);
+    return null;
+  }catch(err){return err.message;}
+}
+
 /* ---- Persistance localStorage ---- */
 // Clé PAR UTILISATEUR : la clé globale historique ("contrat_rural_state")
 // faisait fuiter les données d'un élu vers l'autre sur un même navigateur.
@@ -1405,6 +1449,7 @@ function reprendreSynchro(){
     if(serverRev===null){
       const server=await chargerVersionActive();
       if(!server||!server.ok){afficherBandeauSynchro(modeSecours==='usine'?'usine':'chargement');return;}
+      if(!tauxFctvaLu)await chargerTauxFctva();
       const etaitUsine=modeSecours==='usine';
       modeSecours=null;
       if(etaitUsine){
@@ -1821,8 +1866,8 @@ function subvVersements(item){
 function itemTva(item){return item.taux_tva??state.parametres.taux_tva_defaut??0.10;}
 function fctvaItem(item){
   if(!item.fctva||item.cout_ht<=0||item.actif===false)return 0;
-  // Assiette FCTVA = dépense TTC (taux forfaitaire 16,404 % appliqué au TTC)
-  return item.cout_ht*(1+itemTva(item))*(state.parametres.taux_fctva??0.16404);
+  // Assiette FCTVA = dépense TTC (taux forfaitaire appliqué au TTC, commun à toutes les versions)
+  return item.cout_ht*(1+itemTva(item))*tauxFctva();
 }
 
 /* ---- Emprunts ---- */
@@ -2014,7 +2059,7 @@ function renderKPIs(){
     <div class="kpi-card blue"><div class="kpi-label">Total assiette CoR</div><div class="kpi-value">${fmt(Math.round(cor.total.assiette))}</div><div class="kpi-sub">tous contrats</div></div>
     <div class="kpi-card green"><div class="kpi-label">Total subventions</div><div class="kpi-value">${fmt(cor.total.subvention)}</div><div class="kpi-sub">Région 40% + Dépt 30%</div></div>
     <div class="kpi-card orange"><div class="kpi-label">Reste à charge</div><div class="kpi-value">${fmt(Math.round(cor.total.reste))}</div><div class="kpi-sub">items CoR, HT</div></div>
-    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">${fctvaHorsPlan>0?`⚠ dont ${fmt(fctvaHorsPlan)} au-delà de ${ANNEES[ANNEES.length-1]} (hors plan)`:"16,404 % de la dépense TTC"}</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">FCTVA total (N+1)</div><div class="kpi-value">${fmt(totalFctva)}</div><div class="kpi-sub">${fctvaHorsPlan>0?`⚠ dont ${fmt(fctvaHorsPlan)} au-delà de ${ANNEES[ANNEES.length-1]} (hors plan)`:`${tauxFctvaPct().toLocaleString("fr-FR",{maximumFractionDigits:6})} % de la dépense TTC`}</div></div>
   </div>`;
   document.getElementById("kpi-bar").innerHTML=html;
 }
@@ -2393,6 +2438,12 @@ function closeModal(id){document.getElementById(id).classList.remove("open");}
 function openParamsModal(){
   const p=state.parametres;
   document.getElementById("p-taux-tva-defaut").value=(p.taux_tva_defaut??0.10)*100;
+  const champFctva=document.getElementById("p-taux-fctva");
+  champFctva.value=tauxFctvaPct();
+  champFctva.disabled=!tauxFctvaLu;
+  document.getElementById("p-taux-fctva-info").textContent=
+    !tauxFctvaLu?"Taux commun illisible sur le serveur : rechargez la page pour le modifier."
+    :tauxFctvaTrace?`Modifié le ${new Date(tauxFctvaTrace.le).toLocaleDateString("fr-FR")}${tauxFctvaTrace.par?" par "+tauxFctvaTrace.par:""}.`:"";
   document.getElementById("p-tresorerie").value=p.tresorerie_initiale;
   document.getElementById("p-username").value=state.ui.userName||'';
   const g=document.getElementById("dette-grid");
@@ -2401,7 +2452,16 @@ function openParamsModal(){
 }
 // Nombre saisi, ou défaut si le champ est vide/invalide — 0 est une valeur valide.
 const nombreOu=(v,defaut)=>{const n=parseFloat(v);return Number.isFinite(n)?n:defaut;};
-function saveParams(){
+async function saveParams(){
+  // Taux FCTVA d'abord : commun à toutes les versions, il a son propre enregistrement.
+  if(tauxFctvaLu){
+    const pct=parseFloat(document.getElementById("p-taux-fctva").value);
+    if(!(pct>=0&&pct<=100)){alert("Le taux FCTVA doit être un nombre entre 0 et 100.");return;}
+    if(pct!==tauxFctvaPct()){
+      const erreur=await enregistrerTauxFctva(Math.round(pct*1e6)/1e8);
+      if(erreur)alert(`⚠ Le taux FCTVA n'a pas été modifié (${erreur}).\nLes autres paramètres sont enregistrés.`);
+    }
+  }
   const p=state.parametres;
   p.taux_tva_defaut=nombreOu(document.getElementById("p-taux-tva-defaut").value,10)/100;
   p.tresorerie_initiale=parseInt(document.getElementById("p-tresorerie").value)||0;
@@ -2859,8 +2919,10 @@ async function dupliquerFichier(fromUser){
 }
 
 /* ---- Export / Import ---- */
+// L'export porte le taux FCTVA réellement utilisé (le taux commun n'est pas dans state).
+var donneesExport=()=>({...state,parametres:{...state.parametres,taux_fctva:tauxFctva()},lastModified:new Date().toISOString().slice(0,10)});
 function exportJSON(){
-  const data={...state,lastModified:new Date().toISOString().slice(0,10)};
+  const data=donneesExport();
   triggerDownload(URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"})),`contrat_rural_${data.lastModified}.json`);
 }
 function importJSON(ev){
@@ -3641,7 +3703,7 @@ if(!window.location.hash.includes('test')){
         return;
       }
       CSRF_TOKEN=meData.csrf_token;
-      loadState().then(()=>{
+      Promise.all([loadState(),chargerTauxFctva()]).then(()=>{
         renderAll();
         updateUserSelectorLabel();
         // Modales : clic sur le fond ferme — sauf la modale "locked" (sélecteur de version au démarrage)

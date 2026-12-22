@@ -53,8 +53,17 @@ final class ApiClient {
         return $this->request($method, $query, $rawBody, $extraHeaders);
     }
 
-    private function request(string $method, array $query, ?string $rawBody, array $extraHeaders = []): array {
-        $url = $this->baseUrl . '/api/state.php?' . http_build_query($query);
+    /** Taux communs à toutes les versions (api/parametres.php). */
+    public function getParametres(): array {
+        return $this->request('GET', [], null, [], 'parametres.php');
+    }
+
+    public function postParametres(string $rawBody, string $method = 'POST'): array {
+        return $this->request($method, [], $rawBody, [], 'parametres.php');
+    }
+
+    private function request(string $method, array $query, ?string $rawBody, array $extraHeaders = [], string $script = 'state.php'): array {
+        $url = $this->baseUrl . '/api/' . $script . '?' . http_build_query($query);
         $headers = [];
         if ($this->compte !== null) $headers[] = 'X-Test-Compte: ' . $this->compte;
         if ($this->csrf !== null)   $headers[] = 'X-CSRF-Token: ' . $this->csrf;

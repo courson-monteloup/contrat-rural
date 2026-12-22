@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Initialise une base de test vierge pour l'API state.php : (ré)applique
- * docs/schema.sql (tables pc_state / pc_state_backups). Aucun seed de
+ * docs/schema.sql (tables pc_state / pc_state_backups / pc_parametres). Aucun seed de
  * données : l'authentification portail est simulée par un stub
  * (tests-api/stubs/portail/api/lib/auth.php), pas un compte en base.
  *
@@ -39,7 +39,7 @@ if ($pdo === null) {
 }
 
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['pc_state_backups', 'pc_state'] as $table) {
+foreach (['pc_state_backups', 'pc_state', 'pc_parametres'] as $table) {
     $pdo->exec("DROP TABLE IF EXISTS `$table`");
 }
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
