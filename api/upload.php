@@ -8,12 +8,7 @@ define('MAX_SIZE',     10 * 1024 * 1024); // 10 Mo
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
-$origin = isset($_SERVER['HTTP_HOST'])
-  ? (isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] : '';
-header('Access-Control-Allow-Origin: ' . $origin);
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: X-CSRF-Token, Content-Type');
-header('Access-Control-Allow-Credentials: true');
+// Pas d'en-têtes CORS : les pages appelantes sont sur la même origine.
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
 $compte = requireLogin();

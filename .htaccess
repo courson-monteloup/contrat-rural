@@ -1,1 +1,7 @@
 Options -Indexes
+
+# Fichiers internes jamais servis, même envoyés par erreur sur le serveur
+RedirectMatch 404 "/\.(git|github)"
+<FilesMatch "\.(sql|md|log|sh|csv)$">
+    Require all denied
+</FilesMatch>
